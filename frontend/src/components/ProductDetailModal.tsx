@@ -26,9 +26,16 @@ import {
   Loader2,
   ChevronDown,
   ChevronUp,
+  Sparkles,
+  Database,
 } from 'lucide-react';
 import { API_URL } from '../config';
 import { getProductStatusBadgeClass } from '../constants/tnu';
+import {
+  formatVnd,
+  getAiProviderBadge,
+  normalizeAiPricingMetadata,
+} from '../utils/aiPricing';
 
 interface ProductDetailModalProps {
   product: Product | null;
@@ -177,6 +184,9 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
 
   const ownerId = activeProduct.userId;
   const isOwner = Boolean(user?.id && ownerId && String(user.id) === String(ownerId));
+  const aiPricing = normalizeAiPricingMetadata(activeProduct.aiMetadata);
+  const aiSuggestedMin = aiPricing?.suggestedMin ?? aiPricing?.priceRange?.min;
+  const aiSuggestedMax = aiPricing?.suggestedMax ?? aiPricing?.priceRange?.max;
 
   const formatPrice = (price: number) => {
     return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(price);
@@ -470,6 +480,84 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                   {product.title}
                 </h2>
               </div>
+
+              {/* AI Pricing Reference Card */}
+              {aiPricing && (aiSuggestedMin || aiSuggestedMax || aiPricing.suggestedPrice || aiPricing.comparableCount !== undefined) && (
+                <div className="bg-emerald-50/70 border border-emerald-200/80 rounded-2xl p-3.5 space-y-2 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-bold text-emerald-900 flex items-center gap-1.5">
+                      <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
+                      <span>Góc tham chiếu định giá AI</span>
+                    </span>
+                    {aiPricing.provider && (() => {
+                      const badge = getAiProviderBadge(aiPricing.provider);
+                      return (
+                        <span
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${badge.className}`}
+                        >
+                          <span className={`w-1.5 h-1.5 rounded-full ${badge.dotClass}`} />
+                          {badge.label}
+                        </span>
+                      );
+                    })()}
+                  </div>
+
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <div>
+                      <span className="text-[11px] text-slate-600 block">Khoảng giá tham khảo</span>
+                      <span className="text-sm font-extrabold text-emerald-700">
+                        {aiSuggestedMin && aiSuggestedMax
+                          ? `${formatVnd(aiSuggestedMin)} – ${formatVnd(aiSuggestedMax)}`
+                          : aiPricing.suggestedPrice
+                            ? formatVnd(aiPricing.suggestedPrice)
+                            : aiSuggestedMin
+                              ? formatVnd(aiSuggestedMin)
+                              : aiSuggestedMax
+                                ? formatVnd(aiSuggestedMax)
+                                : 'Đang cập nhật'}
+                      </span>
+                    </div>
+
+                    {aiPricing.comparableCount !== undefined && (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-800 bg-white border border-emerald-200 px-2.5 py-1 rounded-xl">
+                        <Database className="w-3 h-3 text-emerald-600" />
+                        <span>
+                          {aiPricing.comparableCount > 0
+                            ? `Đối chiếu ${aiPricing.comparableCount} tin cùng loại`
+                            : 'Chưa có tin cùng loại đối chiếu'}
+                        </span>
+                      </span>
+                    )}
+                  </div>
+
+                  {(aiPricing.minPrice || aiPricing.avgPrice || aiPricing.maxPrice) && (
+                    <div className="grid grid-cols-3 gap-1.5 pt-1 text-[11px]">
+                      <div className="bg-white/90 border border-emerald-100 rounded-lg px-2 py-1 text-center">
+                        <span className="text-[10px] text-slate-500 block">MIN</span>
+                        <span className="font-bold text-slate-800">
+                          {aiPricing.minPrice ? formatVnd(aiPricing.minPrice) : '—'}
+                        </span>
+                      </div>
+                      <div className="bg-white/90 border border-emerald-100 rounded-lg px-2 py-1 text-center">
+                        <span className="text-[10px] text-emerald-700 block">AVG</span>
+                        <span className="font-bold text-emerald-800">
+                          {aiPricing.avgPrice ? formatVnd(aiPricing.avgPrice) : '—'}
+                        </span>
+                      </div>
+                      <div className="bg-white/90 border border-emerald-100 rounded-lg px-2 py-1 text-center">
+                        <span className="text-[10px] text-slate-500 block">MAX</span>
+                        <span className="font-bold text-slate-800">
+                          {aiPricing.maxPrice ? formatVnd(aiPricing.maxPrice) : '—'}
+                        </span>
+                      </div>
+                    </div>
+                  )}
+
+                  <p className="text-[10px] text-slate-500 leading-snug">
+                    Dữ liệu tham khảo giúp bạn ước lượng mức giá hợp lý khi thương lượng trực tiếp.
+                  </p>
+                </div>
+              )}
 
               {/* Specs */}
               <div className="grid grid-cols-2 gap-3 text-xs">

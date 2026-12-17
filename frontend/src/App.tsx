@@ -19,6 +19,7 @@ import { MyListingsModal } from './components/MyListingsModal';
 import { ProfileModal } from './components/ProfileModal';
 import { AdminModerationModal } from './components/AdminModerationModal';
 import { ChatModal } from './components/ChatModal';
+import { AiChatbotWidget } from './components/AiChatbotWidget';
 import { Loader2, RefreshCw, AlertCircle, ShoppingBag, Heart, MapPin, ShieldCheck, X } from 'lucide-react';
 import { API_URL } from './config';
 
@@ -818,6 +819,16 @@ export function App() {
         user={user}
         onSuccess={(updatedUser) => {
           setUser(updatedUser);
+        }}
+      />
+
+      {/* AI Chatbot Floating Widget */}
+      <AiChatbotWidget
+        user={user}
+        onSelectProduct={(p) => {
+          const matched = products.find((item) => item.id === p.id) || p;
+          setSelectedProduct(matched);
+          setIsDetailOpen(true);
         }}
       />
     </div>

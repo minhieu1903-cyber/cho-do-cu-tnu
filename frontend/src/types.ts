@@ -189,3 +189,33 @@ export interface ProductReviewStatusResponse {
   canReview: boolean;
   existingReview: ReviewItem | null;
 }
+
+export type AiProvider = 'gemini' | 'groq' | 'fallback';
+
+export interface AiPricingMetadata {
+  suggestedMin?: number;
+  suggestedMax?: number;
+  suggestedPrice?: number;
+  priceRange?: { min: number; max: number };
+  comparableCount?: number;
+  minPrice?: number | null;
+  avgPrice?: number | null;
+  maxPrice?: number | null;
+  reason?: string;
+  referenceNewPrice?: number | null;
+  depreciationNote?: string;
+  marketSources?: { title: string; url: string }[];
+  provider?: AiProvider;
+  model?: string;
+}
+
+export interface AiChatMessageItem {
+  id: string;
+  role: 'user' | 'assistant' | 'system';
+  content: string;
+  provider?: AiProvider;
+  products?: Product[];
+  recommendedProductIds?: string[] | null;
+  metadata?: Record<string, any> | null;
+  createdAt: string;
+}

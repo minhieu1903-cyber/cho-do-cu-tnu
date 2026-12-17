@@ -15,14 +15,22 @@ import {
   FileText,
   RotateCcw,
   ExternalLink,
+  Database,
+  Check,
+  TrendingUp,
 } from 'lucide-react';
 import { API_URL } from '../config';
-import type { CampusItem, CategoryItem } from '../types';
+import type { AiPricingMetadata, CampusItem, CategoryItem } from '../types';
 import {
   DEFAULT_META_CAMPUSES,
   DEFAULT_META_CATEGORIES,
 } from '../constants/tnu';
 import { compressImage } from '../utils/imageCompress';
+import {
+  formatVnd,
+  getAiProviderBadge,
+  normalizeAiPricingMetadata,
+} from '../utils/aiPricing';
 
 interface CreateProductModalProps {
   isOpen: boolean;
@@ -70,13 +78,8 @@ export const CreateProductModal: React.FC<CreateProductModalProps> = ({
   // AI analysis state
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
-  const [aiAnalysisResult, setAiAnalysisResult] = useState<{
-    priceRange?: { min: number; max: number };
-    reason?: string;
-    referenceNewPrice?: number | null;
-    depreciationNote?: string;
-    marketSources?: { title: string; url: string }[];
-  } | null>(null);
+  const [aiAnalysisResult, setAiAnalysisResult] = useState<AiPricingMetadata | null>(null);
+  const [priceAppliedFlash, setPriceAppliedFlash] = useState(false);
 
   // Form fields
   const [title, setTitle] = useState('');
@@ -105,6 +108,7 @@ export const CreateProductModal: React.FC<CreateProductModalProps> = ({
     setIsAnalyzing(false);
     setAiError(null);
     setAiAnalysisResult(null);
+    setPriceAppliedFlash(false);
     setTitle('');
     setCategory(categoryOptions[0] || '');
     setPrice('');
@@ -182,9 +186,17 @@ export const CreateProductModal: React.FC<CreateProductModalProps> = ({
     setPreviewUrls((prev) => prev.filter((_, i) => i !== index));
   };
 
+  const handleApplySuggestedPrice = (targetPrice: number) => {
+    if (!Number.isFinite(targetPrice) || targetPrice <= 0) return;
+    setPrice(Math.round(targetPrice));
+    setPriceAppliedFlash(true);
+    setTimeout(() => setPriceAppliedFlash(false), 1800);
+  };
+
   const handleAiAnalyze = async () => {
     setIsAnalyzing(true);
     setAiError(null);
+    setPriceAppliedFlash(false);
     try {
       const formData = new FormData();
       if (files.length > 0) {
@@ -193,14 +205,28 @@ export const CreateProductModal: React.FC<CreateProductModalProps> = ({
       if (quickTitle.trim()) formData.append('title', quickTitle.trim());
       if (quickCondition) formData.append('condition', quickCondition);
       if (quickNotes.trim()) formData.append('notes', quickNotes.trim());
+      if (category) formData.append('category', category);
+
+      const token = localStorage.getItem('tnu_access_token');
+      const headers: Record<string, string> = {};
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+      }
 
       const response = await fetch(`${API_URL}/api/ai/analyze-product`, {
         method: 'POST',
+        headers,
         body: formData,
       });
 
       if (!response.ok) {
         const errData = await response.json().catch(() => null);
+        if (response.status === 429) {
+          throw new Error(
+            errData?.message ||
+              'Bạn đã vượt quá giới hạn lượt gọi AI (tối đa 10 lượt/phút). Vui lòng đợi khoảng 1 phút rồi thử lại.',
+          );
+        }
         throw new Error(errData?.message || `Lỗi AI API: ${response.statusText}`);
       }
 
@@ -208,21 +234,15 @@ export const CreateProductModal: React.FC<CreateProductModalProps> = ({
       if (data.suggestedTitle) setTitle(data.suggestedTitle);
       if (data.category && categoryOptions.includes(data.category)) setCategory(data.category);
       if (data.condition) setCondition(data.condition);
-      if (typeof data.suggestedPrice === 'number' && !Number.isNaN(data.suggestedPrice)) {
-        setPrice(data.suggestedPrice);
-      }
       if (data.description) setDescription(data.description);
 
-      setAiAnalysisResult({
-        priceRange: data.priceRange,
-        reason: data.reason || data.reasoning,
-        referenceNewPrice:
-          typeof data.referenceNewPrice === 'number' && data.referenceNewPrice > 0
-            ? data.referenceNewPrice
-            : null,
-        depreciationNote: data.depreciationNote,
-        marketSources: Array.isArray(data.marketSources) ? data.marketSources : [],
-      });
+      const normalized = normalizeAiPricingMetadata(data);
+      const recommended = normalized?.suggestedPrice;
+      if (recommended && !Number.isNaN(recommended)) {
+        setPrice(recommended);
+      }
+
+      setAiAnalysisResult(normalized);
     } catch (err: any) {
       setAiError(err.message || 'Không thể kết nối dịch vụ AI phân tích sản phẩm.');
     } finally {
@@ -442,67 +462,178 @@ export const CreateProductModal: React.FC<CreateProductModalProps> = ({
             </div>
           )}
 
-          {aiAnalysisResult && (
-            <div className="p-3.5 bg-white border border-emerald-200 rounded-xl shadow-sm space-y-2 text-xs">
-              <div className="flex items-center gap-1.5 text-emerald-800 font-bold">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                <span>Kết quả AI định giá có căn cứ thị trường</span>
-              </div>
+          {aiAnalysisResult && (() => {
+            const providerBadge = getAiProviderBadge(aiAnalysisResult.provider);
+            const suggestedMin = aiAnalysisResult.suggestedMin ?? aiAnalysisResult.priceRange?.min;
+            const suggestedMax = aiAnalysisResult.suggestedMax ?? aiAnalysisResult.priceRange?.max;
+            const recommendedPrice = aiAnalysisResult.suggestedPrice;
+            const isCurrentPriceRecommended =
+              recommendedPrice !== undefined && Number(price) === Math.round(recommendedPrice);
+            const comparableCount = aiAnalysisResult.comparableCount;
+            const hasDbStats = Boolean(
+              aiAnalysisResult.minPrice ||
+                aiAnalysisResult.avgPrice ||
+                aiAnalysisResult.maxPrice ||
+                (comparableCount !== undefined && comparableCount > 0),
+            );
 
-              {aiAnalysisResult.referenceNewPrice && (
-                <p className="text-slate-700">
-                  <span className="font-semibold">Giá mới thị trường tham khảo:</span>{' '}
-                  <span className="text-slate-900 font-bold">
-                    {aiAnalysisResult.referenceNewPrice.toLocaleString('vi-VN')}đ
-                  </span>
-                </p>
-              )}
-
-              {aiAnalysisResult.priceRange && (
-                <p className="text-slate-700">
-                  <span className="font-semibold">Khoảng giá bán lại hợp lý:</span>{' '}
-                  <span className="text-emerald-700 font-bold">
-                    {aiAnalysisResult.priceRange.min.toLocaleString('vi-VN')}đ -{' '}
-                    {aiAnalysisResult.priceRange.max.toLocaleString('vi-VN')}đ
-                  </span>
-                </p>
-              )}
-
-              {aiAnalysisResult.depreciationNote && (
-                <p className="text-slate-700 bg-emerald-50/70 px-2.5 py-1.5 rounded-lg border border-emerald-100">
-                  <span className="font-semibold text-emerald-800">Khấu hao: </span>
-                  {aiAnalysisResult.depreciationNote}
-                </p>
-              )}
-
-              {aiAnalysisResult.reason && (
-                <p className="text-slate-600 italic">"{aiAnalysisResult.reason}"</p>
-              )}
-
-              {aiAnalysisResult.marketSources && aiAnalysisResult.marketSources.length > 0 && (
-                <div className="pt-1.5 border-t border-slate-100">
-                  <span className="font-semibold text-slate-700 block mb-1.5">
-                    Nguồn tham khảo trực tuyến:
-                  </span>
-                  <div className="flex flex-wrap gap-1.5">
-                    {aiAnalysisResult.marketSources.map((src, index) => (
-                      <a
-                        key={index}
-                        href={src.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 px-2.5 py-1 bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 text-slate-700 rounded-lg border border-slate-200 transition-colors max-w-[220px]"
-                        title={src.title}
-                      >
-                        <ExternalLink className="w-3 h-3 shrink-0" />
-                        <span className="truncate">{src.title}</span>
-                      </a>
-                    ))}
+            return (
+              <div className="p-4 bg-white border border-emerald-200 rounded-2xl shadow-sm space-y-3 text-xs">
+                {/* Header + Provider Badge */}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 text-emerald-900 font-bold">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <span>Kết quả AI Định giá Hybrid</span>
                   </div>
+                  <span
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${providerBadge.className}`}
+                    title={`Tầng xử lý AI: ${providerBadge.label}`}
+                  >
+                    <span className={`w-1.5 h-1.5 rounded-full ${providerBadge.dotClass}`} />
+                    <span>{providerBadge.label}</span>
+                  </span>
                 </div>
-              )}
-            </div>
-          )}
+
+                {/* Suggested Price Range + 1-tap Apply */}
+                {(suggestedMin || suggestedMax || recommendedPrice) && (
+                  <div className="bg-emerald-50/80 border border-emerald-200/80 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="space-y-0.5">
+                      <span className="text-[11px] font-semibold text-emerald-800 flex items-center gap-1">
+                        <TrendingUp className="w-3.5 h-3.5 text-emerald-600" />
+                        <span>Khoảng giá đề xuất</span>
+                      </span>
+                      <div className="text-base font-extrabold text-emerald-700 tracking-tight">
+                        {suggestedMin && suggestedMax
+                          ? `${formatVnd(suggestedMin)} – ${formatVnd(suggestedMax)}`
+                          : formatVnd((recommendedPrice ?? suggestedMin ?? suggestedMax)!)}
+                      </div>
+                      {recommendedPrice !== undefined && (
+                        <p className="text-[11px] text-slate-600">
+                          Mức gợi ý tối ưu:{' '}
+                          <strong className="text-slate-900">{formatVnd(recommendedPrice)}</strong>
+                        </p>
+                      )}
+                    </div>
+
+                    {recommendedPrice !== undefined && (
+                      <button
+                        type="button"
+                        onClick={() => handleApplySuggestedPrice(recommendedPrice)}
+                        className={`inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 shadow-xs ${
+                          priceAppliedFlash || isCurrentPriceRecommended
+                            ? 'bg-emerald-700 text-white'
+                            : 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                        }`}
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                        <span>
+                          {priceAppliedFlash
+                            ? 'Đã áp dụng giá!'
+                            : isCurrentPriceRecommended
+                              ? 'Đang dùng giá đề xuất'
+                              : `Áp dụng ${formatVnd(recommendedPrice)}`}
+                        </span>
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {/* PostgreSQL Comparable Stats Table */}
+                <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <span className="text-[11px] font-bold text-slate-700 flex items-center gap-1.5">
+                      <Database className="w-3.5 h-3.5 text-emerald-600" />
+                      <span>Đối chiếu tin thực tế trên TNU Market (PostgreSQL)</span>
+                    </span>
+                    <span className="text-[11px] font-semibold text-slate-600 bg-white border border-slate-200 px-2 py-0.5 rounded-full">
+                      {comparableCount !== undefined
+                        ? `${comparableCount} tin cùng loại`
+                        : 'Chưa có số liệu đối chiếu'}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2">
+                    <div className="bg-white border border-slate-200/80 rounded-lg p-2 text-center">
+                      <span className="block text-[10px] font-semibold text-slate-500 uppercase">
+                        Thấp nhất (MIN)
+                      </span>
+                      <span className="block text-xs font-bold text-slate-900 mt-0.5">
+                        {aiAnalysisResult.minPrice ? formatVnd(aiAnalysisResult.minPrice) : '—'}
+                      </span>
+                    </div>
+                    <div className="bg-white border border-emerald-200/80 rounded-lg p-2 text-center">
+                      <span className="block text-[10px] font-semibold text-emerald-700 uppercase">
+                        Trung bình (AVG)
+                      </span>
+                      <span className="block text-xs font-bold text-emerald-800 mt-0.5">
+                        {aiAnalysisResult.avgPrice ? formatVnd(aiAnalysisResult.avgPrice) : '—'}
+                      </span>
+                    </div>
+                    <div className="bg-white border border-slate-200/80 rounded-lg p-2 text-center">
+                      <span className="block text-[10px] font-semibold text-slate-500 uppercase">
+                        Cao nhất (MAX)
+                      </span>
+                      <span className="block text-xs font-bold text-slate-900 mt-0.5">
+                        {aiAnalysisResult.maxPrice ? formatVnd(aiAnalysisResult.maxPrice) : '—'}
+                      </span>
+                    </div>
+                  </div>
+
+                  {!hasDbStats && (
+                    <p className="text-[11px] text-slate-500 italic">
+                      Chưa có đủ tin cùng danh mục trong CSDL để thống kê MIN/AVG/MAX; AI đang ước lượng theo thị trường.
+                    </p>
+                  )}
+                </div>
+
+                {aiAnalysisResult.referenceNewPrice && (
+                  <p className="text-slate-700">
+                    <span className="font-semibold">Giá mới thị trường tham khảo:</span>{' '}
+                    <span className="text-slate-900 font-bold">
+                      {formatVnd(aiAnalysisResult.referenceNewPrice)}
+                    </span>
+                  </p>
+                )}
+
+                {aiAnalysisResult.depreciationNote && (
+                  <p className="text-slate-700 bg-emerald-50/60 px-2.5 py-1.5 rounded-lg border border-emerald-100">
+                    <span className="font-semibold text-emerald-800">Khấu hao: </span>
+                    {aiAnalysisResult.depreciationNote}
+                  </p>
+                )}
+
+                {aiAnalysisResult.reason && (
+                  <div className="text-slate-700 bg-slate-50 px-3 py-2 rounded-lg border border-slate-100 leading-relaxed">
+                    <span className="font-semibold text-slate-800">Giải thích từ AI: </span>
+                    {aiAnalysisResult.reason}
+                  </div>
+                )}
+
+                {aiAnalysisResult.marketSources && aiAnalysisResult.marketSources.length > 0 && (
+                  <div className="pt-1.5 border-t border-slate-100">
+                    <span className="font-semibold text-slate-700 block mb-1.5">
+                      Nguồn tham khảo trực tuyến:
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {aiAnalysisResult.marketSources.map((src, index) => (
+                        <a
+                          key={index}
+                          href={src.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 text-slate-700 rounded-lg border border-slate-200 transition-colors max-w-[220px]"
+                          title={src.title}
+                        >
+                          <ExternalLink className="w-3 h-3 shrink-0" />
+                          <span className="truncate">{src.title}</span>
+                        </a>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
         </div>
 
         {/* Step 2: Detailed Form */}
