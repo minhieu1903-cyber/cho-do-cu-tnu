@@ -39,7 +39,7 @@ export const MyListingsModal: React.FC<MyListingsModalProps> = ({
       : DEFAULT_META_CAMPUSES.filter((c) => c.type === 'university').map((c) => c.name);
   const [listings, setListings] = useState<Product[]>([]);
   const [statusFilter, setStatusFilter] = useState<
-    'all' | 'active' | 'sold' | 'hidden' | 'flagged'
+    'all' | 'active' | 'reserved' | 'sold' | 'hidden' | 'flagged'
   >('all');
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -243,7 +243,7 @@ export const MyListingsModal: React.FC<MyListingsModalProps> = ({
   };
 
   const handleChangeStatus = async (product: Product, newStatus: ProductStatus) => {
-    if (product.moderationStatus === 'hidden') return;
+    if (product.moderationStatus !== 'approved') return;
     if (product.status === newStatus) return;
     if (newStatus === 'Đã bán') {
       openBuyerPicker(product);
@@ -336,11 +336,18 @@ export const MyListingsModal: React.FC<MyListingsModalProps> = ({
     if (statusFilter === 'hidden') return item.moderationStatus === 'hidden';
     if (statusFilter === 'flagged') return item.moderationStatus === 'flagged';
     if (statusFilter === 'sold') return item.moderationStatus !== 'hidden' && item.status === 'Đã bán';
+    if (statusFilter === 'reserved') {
+      return (
+        item.moderationStatus !== 'hidden' &&
+        item.moderationStatus !== 'flagged' &&
+        item.status === 'Đã giữ chỗ'
+      );
+    }
     if (statusFilter === 'active') {
       return (
         item.moderationStatus !== 'hidden' &&
         item.moderationStatus !== 'flagged' &&
-        item.status !== 'Đã bán'
+        item.status === 'Đang bán'
       );
     }
     return true;
@@ -414,6 +421,7 @@ export const MyListingsModal: React.FC<MyListingsModalProps> = ({
                   [
                     { value: 'all', label: 'Tất cả' },
                     { value: 'active', label: 'Đang bán' },
+                    { value: 'reserved', label: 'Đã giữ chỗ' },
                     { value: 'sold', label: 'Đã bán' },
                     { value: 'hidden', label: 'Đang ẩn' },
                     { value: 'flagged', label: 'Chờ duyệt' },
@@ -425,7 +433,9 @@ export const MyListingsModal: React.FC<MyListingsModalProps> = ({
                     onClick={() => setStatusFilter(opt.value)}
                     className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
                       statusFilter === opt.value
-                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                        ? opt.value === 'reserved'
+                          ? 'bg-amber-50 text-amber-700 border-amber-200'
+                          : 'bg-emerald-50 text-emerald-700 border-emerald-200'
                         : 'bg-slate-50 text-slate-600 border-slate-200/80 hover:bg-slate-100 hover:text-slate-900'
                     }`}
                   >

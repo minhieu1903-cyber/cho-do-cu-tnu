@@ -5,9 +5,12 @@ export const VALID_PRODUCT_STATUSES = ['Đang bán', 'Đã giữ chỗ', 'Đã b
 export type ProductStatus = (typeof VALID_PRODUCT_STATUSES)[number];
 
 @Entity('products')
+@Index(['moderationStatus'])
 @Index(['category'])
 @Index(['campus'])
 @Index(['status'])
+@Index(['price'])
+@Index(['createdAt'])
 @Index(['userId'])
 @Index(['buyerId'])
 export class Product {

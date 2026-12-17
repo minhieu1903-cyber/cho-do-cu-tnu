@@ -17,6 +17,7 @@ import { Message } from './message.entity.js';
 @Index(['buyerId'])
 @Index(['sellerId'])
 @Index(['productId'])
+@Index(['lastMessageAt'])
 export class Conversation {
   @PrimaryGeneratedColumn('uuid')
   id: string;

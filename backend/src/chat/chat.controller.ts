@@ -39,14 +39,15 @@ export class ChatController {
   }
 
   @Post('conversations/:id/messages')
+  @UseGuards(StudentOnlyGuard)
   @UseInterceptors(
     FileInterceptor('image', {
       limits: { fileSize: 5 * 1024 * 1024 },
       fileFilter: (req, file, cb) => {
-        if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.mimetype)) {
+        if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.mimetype)) {
           return cb(
             new BadRequestException(
-              'Chỉ chấp nhận định dạng ảnh image/jpeg, image/png, image/webp, image/gif',
+              'Chỉ chấp nhận định dạng ảnh image/jpeg, image/png, image/webp',
             ),
             false,
           );

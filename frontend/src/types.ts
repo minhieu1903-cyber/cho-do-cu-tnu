@@ -41,6 +41,11 @@ export interface FilterState {
   sortBy: 'newest' | 'price-asc' | 'price-desc';
   hideSold?: boolean;
   location?: string;
+  area?: string;
+  condition?: string;
+  minPrice?: string;
+  maxPrice?: string;
+  status?: '' | ProductStatus;
 }
 
 export interface CategoryItem {

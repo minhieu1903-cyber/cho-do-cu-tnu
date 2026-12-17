@@ -33,6 +33,25 @@ export const TNU_AREAS = [
   'Thịnh Đán',
 ];
 
+export const FILTER_AREAS = [
+  'Quyết Thắng',
+  'Tân Thịnh',
+  'Quang Trung',
+  'Z115',
+  'Thịnh Đán',
+  'Tích Lương',
+  'Hoàng Văn Thụ',
+  'Đồng Quang',
+  'Khác',
+];
+
+export const PRODUCT_CONDITION_OPTIONS = [
+  'Mới 99% (Likenew / Fullbox)',
+  'Mới 90 - 95% (Ít dùng)',
+  'Đã qua sử dụng (80 - 85%)',
+  'Cũ / Có trầy xước (60 - 75%)',
+] as const;
+
 export const DEFAULT_META_CATEGORIES: CategoryItem[] = DEFAULT_CATEGORIES.map((name, idx) => ({
   id: `default-cat-${idx}`,
   name,
@@ -69,7 +88,7 @@ export function getProductStatusBadgeClass(status: string): string {
     case 'Đang bán':
       return 'bg-emerald-50 text-emerald-700 border-emerald-200/80';
     case 'Đã giữ chỗ':
-      return 'bg-amber-50 text-amber-700 border-amber-200/80';
+      return 'bg-amber-50 text-amber-700 border-amber-200';
     case 'Đã bán':
     default:
       return 'bg-slate-100 text-slate-600 border-slate-200/80';

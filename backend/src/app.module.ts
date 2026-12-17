@@ -18,15 +18,22 @@ import { ReviewsModule } from './reviews/reviews.module.js';
     ConfigModule.forRoot({ isGlobal: true }),
     TypeOrmModule.forRootAsync({
       imports: [ConfigModule],
-      useFactory: (configService: ConfigService) => ({
-        type: 'postgres',
-        url: configService.get<string>('DATABASE_URL'),
-        autoLoadEntities: true,
-        synchronize: true,
-        ssl: {
-          rejectUnauthorized: false,
-        },
-      }),
+      useFactory: (configService: ConfigService) => {
+        const databaseUrl = configService.get<string>('DATABASE_URL') || '';
+        const dbSslEnv = configService.get<string>('DB_SSL');
+        const disableSsl =
+          dbSslEnv === 'false' ||
+          dbSslEnv === '0' ||
+          /sslmode=disable/i.test(databaseUrl);
+
+        return {
+          type: 'postgres',
+          url: databaseUrl,
+          autoLoadEntities: true,
+          synchronize: true,
+          ssl: disableSsl ? false : { rejectUnauthorized: false },
+        };
+      },
       inject: [ConfigService],
     }),
     SupabaseModule,

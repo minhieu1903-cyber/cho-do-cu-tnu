@@ -31,8 +31,16 @@ export class ProductsController {
     @Query('search') search?: string,
     @Query('campus') campus?: string,
     @Query('location') location?: string,
+    @Query('area') area?: string,
+    @Query('condition') condition?: string,
+    @Query('minPrice') minPrice?: string,
+    @Query('maxPrice') maxPrice?: string,
+    @Query('status') status?: string,
   ): Promise<ProductListResponse> {
-    return await this.productsService.findAll({ category, search, campus, location }, req.user);
+    return await this.productsService.findAll(
+      { category, search, campus, location, area, condition, minPrice, maxPrice, status },
+      req.user,
+    );
   }
 
   @Get('mine')

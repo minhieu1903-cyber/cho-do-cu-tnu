@@ -1,15 +1,14 @@
 # Khởi chạy đồng bộ toàn bộ hệ thống cục bộ (Sàn đồ cũ sinh viên TNU)
-# - Mặc định: backend đọc cấu hình từ ./backend/.env (kết nối Supabase PostgreSQL).
-# - Dự phòng PostgreSQL cục bộ: chạy kèm profile `local-db`:
-#     docker compose --profile local-db up -d --build
-#   (Lưu ý: hiện tại backend/src/app.module.ts bật SSL cho PostgreSQL để tương thích Supabase;
-#    nếu dùng container postgres cục bộ không SSL, hãy đảm bảo cấu hình SSL phù hợp.)
+# - Mặc định chạy đồng bộ postgres + backend + frontend bằng 1 lệnh:
+#     docker compose up --build
+# - Sao chép backend/.env.example -> backend/.env (nếu cần bật AI / Supabase Storage).
+# - Nếu muốn backend trong Docker kết nối Supabase PostgreSQL thay vì postgres cục bộ,
+#   truyền biến DOCKER_DATABASE_URL và DB_SSL=true qua file .env ở thư mục gốc.
 
 services:
   postgres:
     image: postgres:16-alpine
     container_name: tnu-market-postgres
-    profiles: ["local-db"]
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-tnu_market}
@@ -31,10 +30,17 @@ services:
       dockerfile: Dockerfile
     container_name: tnu-market-backend
     restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
     env_file:
-      - ./backend/.env
+      - path: ./backend/.env
+        required: false
     environment:
-      PORT: ${BACKEND_PORT:-3000}
+      PORT: 3000
+      DATABASE_URL: ${DOCKER_DATABASE_URL:-postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-tnu_market}?sslmode=disable}
+      DB_SSL: ${DB_SSL:-false}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
     ports:
       - "${BACKEND_PORT:-3000}:3000"
     healthcheck:

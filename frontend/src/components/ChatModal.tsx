@@ -16,6 +16,7 @@ import {
   ShieldCheck,
   ZoomIn,
   Package,
+  Bookmark,
 } from 'lucide-react';
 import type {
   ChatConversation,
@@ -43,7 +44,7 @@ interface ChatModalProps {
 }
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
-const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const FALLBACK_IMAGE = 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=200';
 
 const RATING_LABELS: Record<number, string> = {
@@ -112,8 +113,9 @@ export const ChatModal: React.FC<ChatModalProps> = ({
   // Mobile view switch: 'list' or 'chat'
   const [mobileShowChat, setMobileShowChat] = useState(false);
 
-  // Deal completion state
+  // Deal completion & reservation state
   const [completing, setCompleting] = useState(false);
+  const [updatingStatus, setUpdatingStatus] = useState(false);
   const [actionNotice, setActionNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   // Review state
@@ -354,13 +356,13 @@ export const ChatModal: React.FC<ChatModalProps> = ({
 
     setSendError(null);
     if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
-      setSendError('Chỉ chấp nhận ảnh định dạng JPG, PNG, WEBP hoặc GIF.');
+      setSendError('Chỉ chấp nhận ảnh định dạng JPG, PNG hoặc WEBP.');
       return;
     }
 
     setCompressing(true);
     try {
-      const processed = file.type === 'image/gif' ? file : await compressImage(file, 1280, 0.8);
+      const processed = await compressImage(file, 1280, 0.8);
       if (processed.size > MAX_IMAGE_BYTES) {
         setSendError('Ảnh vượt quá giới hạn tối đa 5MB. Vui lòng chọn ảnh nhẹ hơn.');
         return;
@@ -418,6 +420,60 @@ export const ChatModal: React.FC<ChatModalProps> = ({
       setSendError(err?.message || 'Lỗi kết nối khi gửi tin nhắn');
     } finally {
       setSending(false);
+    }
+  };
+
+  const handleToggleReserve = async () => {
+    if (!activeConversation?.product || !activeConversation.otherUser || updatingStatus || completing || isProductHidden) return;
+    const isCurrentlyReserved = activeConversation.product.status === 'Đã giữ chỗ';
+    const nextStatus = isCurrentlyReserved ? 'Đang bán' : 'Đã giữ chỗ';
+    const nextBuyerId = isCurrentlyReserved ? null : activeConversation.otherUser.id;
+
+    const token = localStorage.getItem('tnu_access_token');
+    if (!token) return;
+
+    setUpdatingStatus(true);
+    setActionNotice(null);
+    try {
+      const res = await fetch(
+        `${API_URL}/api/products/${activeConversation.product.id}/status`,
+        {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ status: nextStatus, buyerId: nextBuyerId }),
+        },
+      );
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data?.message || 'Không thể cập nhật trạng thái tin đăng');
+      }
+
+      onUpdateConversation({
+        ...activeConversation,
+        product: {
+          ...activeConversation.product,
+          status: nextStatus,
+          buyerId: nextBuyerId,
+        },
+      });
+      onProductUpdated();
+      setActionNotice({
+        type: 'success',
+        text: isCurrentlyReserved
+          ? 'Đã hủy giữ chỗ, tin đăng quay lại trạng thái "Đang bán".'
+          : `Đã giữ chỗ cho ${activeConversation.otherUser.fullName}!`,
+      });
+    } catch (err: any) {
+      setActionNotice({
+        type: 'error',
+        text: err?.message || 'Lỗi khi cập nhật trạng thái',
+      });
+    } finally {
+      setUpdatingStatus(false);
     }
   };
 
@@ -773,26 +829,54 @@ export const ChatModal: React.FC<ChatModalProps> = ({
                       </div>
 
                       {/* Deal / Review Actions */}
-                      <div className="flex items-center gap-2 shrink-0 justify-end">
+                      <div className="flex items-center gap-2 shrink-0 justify-end flex-wrap">
                         {canCompleteDeal && (
-                          <button
-                            type="button"
-                            disabled={completing || isProductHidden}
-                            onClick={handleCompleteDeal}
-                            title={
-                              isProductHidden
-                                ? 'Không thể chốt bán khi tin đăng đang bị tạm ẩn'
-                                : undefined
-                            }
-                            className="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold px-3 py-2 rounded-xl shadow-xs transition-colors"
-                          >
-                            {completing ? (
-                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                            ) : (
-                              <Handshake className="w-3.5 h-3.5" />
-                            )}
-                            <span>Chốt bán cho người này</span>
-                          </button>
+                          <>
+                            <button
+                              type="button"
+                              disabled={updatingStatus || completing || isProductHidden}
+                              onClick={handleToggleReserve}
+                              title={
+                                isProductHidden
+                                  ? 'Không thể đổi trạng thái khi tin đăng đang bị tạm ẩn'
+                                  : undefined
+                              }
+                              className={`inline-flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed text-xs font-bold px-3 py-2 rounded-xl border transition-colors ${
+                                activeConversation.product.status === 'Đã giữ chỗ'
+                                  ? 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200'
+                                  : 'bg-amber-50 hover:bg-amber-100 text-amber-700 border-amber-200'
+                              }`}
+                            >
+                              {updatingStatus ? (
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              ) : (
+                                <Bookmark className="w-3.5 h-3.5" />
+                              )}
+                              <span>
+                                {activeConversation.product.status === 'Đã giữ chỗ'
+                                  ? 'Hủy giữ chỗ'
+                                  : 'Giữ chỗ'}
+                              </span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={completing || updatingStatus || isProductHidden}
+                              onClick={handleCompleteDeal}
+                              title={
+                                isProductHidden
+                                  ? 'Không thể chốt bán khi tin đăng đang bị tạm ẩn'
+                                  : undefined
+                              }
+                              className="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold px-3 py-2 rounded-xl shadow-xs transition-colors"
+                            >
+                              {completing ? (
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              ) : (
+                                <Handshake className="w-3.5 h-3.5" />
+                              )}
+                              <span>Chốt bán</span>
+                            </button>
+                          </>
                         )}
 
                         {isSeller &&
@@ -1062,7 +1146,7 @@ export const ChatModal: React.FC<ChatModalProps> = ({
                     <input
                       ref={fileInputRef}
                       type="file"
-                      accept="image/jpeg,image/png,image/webp,image/gif"
+                      accept="image/jpeg,image/png,image/webp"
                       onChange={handlePickImage}
                       className="hidden"
                     />

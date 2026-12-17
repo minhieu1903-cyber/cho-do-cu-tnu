@@ -1,7 +1,9 @@
-import { Entity, PrimaryGeneratedColumn, Column, OneToMany, CreateDateColumn } from 'typeorm';
+import { Entity, PrimaryGeneratedColumn, Column, OneToMany, Index, CreateDateColumn } from 'typeorm';
 import { Product } from '../products/product.entity.js';
 
 @Entity('users')
+@Index(['role'])
+@Index(['isBanned'])
 export class User {
   @PrimaryGeneratedColumn('uuid')
   id: string;

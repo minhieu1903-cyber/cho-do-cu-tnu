@@ -41,7 +41,7 @@ export function App() {
 
   const [user, setUser] = useState<any | null>(null);
 
-  const [filters, setFilters] = useState<FilterState & { hideSold?: boolean; location?: string }>({
+  const [filters, setFilters] = useState<FilterState>({
     category: '',
     campus: '',
     search: '',
@@ -49,6 +49,11 @@ export function App() {
     sortBy: 'newest',
     hideSold: false,
     location: '',
+    area: '',
+    condition: '',
+    minPrice: '',
+    maxPrice: '',
+    status: '',
   });
   const [sortBy, setSortBy] = useState<'newest' | 'price_asc' | 'price_desc'>('newest');
 
@@ -373,6 +378,11 @@ export function App() {
       if (filters.campus) params.append('campus', filters.campus);
       if (filters.search) params.append('search', filters.search);
       if (filters.location) params.append('location', filters.location);
+      if (filters.area) params.append('area', filters.area);
+      if (filters.condition) params.append('condition', filters.condition);
+      if (filters.minPrice) params.append('minPrice', filters.minPrice);
+      if (filters.maxPrice) params.append('maxPrice', filters.maxPrice);
+      if (filters.status) params.append('status', filters.status);
 
       const url = `${API_URL}/api/products${params.toString() ? `?${params.toString()}` : ''}`;
       const token = localStorage.getItem('tnu_access_token');
@@ -395,7 +405,18 @@ export function App() {
       setProducts(items);
       if (typeof data?.totalActiveMarketCount === 'number') {
         setTotalActiveMarketCount(data.totalActiveMarketCount);
-      } else if (typeof data?.total === 'number' && !filters.category && !filters.campus && !filters.search && !filters.location) {
+      } else if (
+        typeof data?.total === 'number' &&
+        !filters.category &&
+        !filters.campus &&
+        !filters.search &&
+        !filters.location &&
+        !filters.area &&
+        !filters.condition &&
+        !filters.minPrice &&
+        !filters.maxPrice &&
+        !filters.status
+      ) {
         setTotalActiveMarketCount(data.total);
       }
       setSelectedProduct((prev) =>
@@ -412,13 +433,42 @@ export function App() {
 
   useEffect(() => {
     fetchProducts();
-  }, [filters.category, filters.campus, filters.search, filters.location, user?.id]);
+  }, [
+    filters.category,
+    filters.campus,
+    filters.search,
+    filters.location,
+    filters.area,
+    filters.condition,
+    filters.minPrice,
+    filters.maxPrice,
+    filters.status,
+    user?.id,
+  ]);
 
   useEffect(() => {
     fetchHiddenListingsCount();
   }, [fetchHiddenListingsCount]);
 
-  const handleFilterChange = (newFilters: Partial<FilterState & { hideSold?: boolean; location?: string }>) => {
+  const handleResetFilters = () => {
+    setFilters({
+      category: '',
+      campus: '',
+      search: '',
+      verifiedOnly: false,
+      sortBy: 'newest',
+      hideSold: false,
+      location: '',
+      area: '',
+      condition: '',
+      minPrice: '',
+      maxPrice: '',
+      status: '',
+    });
+    setSortBy('newest');
+  };
+
+  const handleFilterChange = (newFilters: Partial<FilterState>) => {
     setFilters((prev) => ({ ...prev, ...newFilters }));
     if (newFilters.sortBy) {
       setSortBy(
@@ -595,9 +645,10 @@ export function App() {
             ? 'favorites'
             : 'explore';
 
-  // Client-side filtering for verifiedOnly, favorites, hideSold, location and sorting
+  // Client-side filtering for verifiedOnly, favorites, hideSold, status, location and sorting
   let filteredProducts = products.filter((p) => {
     if (filters.hideSold && p.status === 'Đã bán') return false;
+    if (filters.status && p.status !== filters.status) return false;
     if (filters.verifiedOnly && (p as any).isSellerVerified !== true) return false;
     if (filters.location && !p.location.toLowerCase().includes(filters.location.toLowerCase())) return false;
     if (isViewingFavorites && !favorites.includes(p.id)) return false;
@@ -696,6 +747,7 @@ export function App() {
         <Filters
           filters={filters}
           onFilterChange={handleFilterChange}
+          onResetFilters={handleResetFilters}
           categories={categories}
           campuses={campuses}
         />
@@ -774,18 +826,7 @@ export function App() {
               </button>
             ) : (
               <button
-                onClick={() => {
-                  setFilters({
-                    category: '',
-                    campus: '',
-                    search: '',
-                    verifiedOnly: false,
-                    sortBy: 'newest',
-                    hideSold: false,
-                    location: '',
-                  });
-                  setSortBy('newest');
-                }}
+                onClick={handleResetFilters}
                 className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-5 py-2.5 rounded-xl text-sm shadow"
               >
                 Xóa bộ lọc tìm kiếm

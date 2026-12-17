@@ -27,6 +27,7 @@ import type { AiPricingMetadata, CampusItem, CategoryItem } from '../types';
 import {
   DEFAULT_META_CAMPUSES,
   DEFAULT_META_CATEGORIES,
+  PRODUCT_CONDITION_OPTIONS,
   getProductStatusBadgeClass,
 } from '../constants/tnu';
 import { compressImage } from '../utils/imageCompress';
@@ -48,10 +49,7 @@ interface CreateProductModalProps {
 
 const AI_CONDITIONS = [
   { value: '', label: 'Để AI tự đánh giá qua ảnh' },
-  { value: 'Mới 99% (Likenew / Fullbox)', label: 'Mới 99% (Likenew / Fullbox)' },
-  { value: 'Mới 90 - 95% (Ít dùng)', label: 'Mới 90 - 95% (Ít dùng)' },
-  { value: 'Đã qua sử dụng (80 - 85%)', label: 'Đã qua sử dụng (80 - 85%)' },
-  { value: 'Cũ / Có trầy xước (60 - 75%)', label: 'Cũ / Có trầy xước (60 - 75%)' },
+  ...PRODUCT_CONDITION_OPTIONS.map((value) => ({ value, label: value })),
 ];
 
 export const CreateProductModal: React.FC<CreateProductModalProps> = ({

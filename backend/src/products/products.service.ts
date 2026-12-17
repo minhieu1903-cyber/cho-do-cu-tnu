@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException, ForbiddenException, BadRequestException, OnModuleInit } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, FindOptionsWhere, ILike, In } from 'typeorm';
+import { Repository, In, Brackets } from 'typeorm';
 import { Product, ProductStatus, VALID_PRODUCT_STATUSES } from './product.entity.js';
 import { Report } from './report.entity.js';
 import { User } from '../users/user.entity.js';
@@ -21,6 +21,24 @@ import {
 import { CreateProductDto, UpdateProductDto } from './dto/product.dto.js';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const KNOWN_FILTER_AREAS = [
+  'Quyết Thắng',
+  'Tân Thịnh',
+  'Quang Trung',
+  'Z115',
+  'Thịnh Đán',
+  'Tích Lương',
+  'Hoàng Văn Thụ',
+  'Đồng Quang',
+];
+
+const CONDITION_MATCH_PATTERNS: Record<string, string[]> = {
+  'Mới 99% (Likenew / Fullbox)': ['%99%', '%98%', '%likenew%', '%like new%', '%fullbox%'],
+  'Mới 90 - 95% (Ít dùng)': ['%95%', '%90%', '%ít dùng%'],
+  'Đã qua sử dụng (80 - 85%)': ['%85%', '%80%', '%đã qua sử dụng%'],
+  'Cũ / Có trầy xước (60 - 75%)': ['%75%', '%70%', '%65%', '%60%', '%trầy xước%', '%cũ%'],
+};
 
 export type ProductWithSellerMeta = Product & {
   isSellerVerified: boolean;
@@ -121,44 +139,111 @@ export class ProductsService implements OnModuleInit {
       search?: string;
       campus?: string;
       location?: string;
+      area?: string;
+      condition?: string;
+      minPrice?: string | number;
+      maxPrice?: string | number;
+      status?: string;
     },
     user?: any,
   ): Promise<ProductListResponse> {
-    const baseWhere: FindOptionsWhere<Product> = { moderationStatus: 'approved' };
+    const qb = this.productRepository
+      .createQueryBuilder('product')
+      .leftJoin('product.user', 'user')
+      .where('product.moderationStatus = :modStatus', { modStatus: 'approved' })
+      .andWhere('(user.id IS NULL OR user.isBanned = false)')
+      .orderBy('product.createdAt', 'DESC');
 
-    if (query?.category) {
-      baseWhere.category = query.category;
+    const category = query?.category?.trim();
+    if (category) {
+      qb.andWhere('product.category = :category', { category });
     }
-    if (query?.location) {
-      baseWhere.location = ILike(`%${query.location}%`);
+
+    const status = query?.status?.trim();
+    if (status && VALID_PRODUCT_STATUSES.includes(status as ProductStatus)) {
+      qb.andWhere('product.status = :status', { status });
     }
 
-    let findConditions: FindOptionsWhere<Product> | FindOptionsWhere<Product>[] = baseWhere;
+    const location = query?.location?.trim();
+    if (location) {
+      qb.andWhere('product.location ILIKE :location', { location: `%${location}%` });
+    }
 
-    if (query?.campus) {
-      let campusKeyword = query.campus;
-      const match = campusKeyword.match(/\(([^)]+)\)/);
-      if (match && match[1]) {
-        campusKeyword = match[1].trim();
+    const area = query?.area?.trim();
+    if (area) {
+      if (area.toLowerCase() === 'khác') {
+        qb.andWhere(
+          new Brackets((sub) => {
+            KNOWN_FILTER_AREAS.forEach((known, idx) => {
+              const paramKey = `knownArea${idx}`;
+              sub.andWhere(
+                `(product.location NOT ILIKE :${paramKey} AND product.campus NOT ILIKE :${paramKey})`,
+                { [paramKey]: `%${known}%` },
+              );
+            });
+          }),
+        );
+      } else {
+        qb.andWhere('(product.location ILIKE :area OR product.campus ILIKE :area)', {
+          area: `%${area}%`,
+        });
+      }
+    }
+
+    const condition = query?.condition?.trim();
+    if (condition) {
+      const patterns = CONDITION_MATCH_PATTERNS[condition];
+      if (patterns && patterns.length > 0) {
+        qb.andWhere(
+          new Brackets((sub) => {
+            patterns.forEach((pattern, idx) => {
+              const paramKey = `condPattern${idx}`;
+              sub.orWhere(`product.condition ILIKE :${paramKey}`, { [paramKey]: pattern });
+            });
+          }),
+        );
+      } else {
+        qb.andWhere('product.condition ILIKE :condition', { condition: `%${condition}%` });
+      }
+    }
+
+    const parseNonNegativePrice = (raw?: string | number): number | null => {
+      if (raw === undefined || raw === null || raw === '') return null;
+      const num = Number(raw);
+      return Number.isFinite(num) && num >= 0 ? num : null;
+    };
+
+    let minPrice = parseNonNegativePrice(query?.minPrice);
+    let maxPrice = parseNonNegativePrice(query?.maxPrice);
+    if (minPrice !== null && maxPrice !== null && minPrice > maxPrice) {
+      [minPrice, maxPrice] = [maxPrice, minPrice];
+    }
+    if (minPrice !== null) {
+      qb.andWhere('product.price >= :minPrice', { minPrice });
+    }
+    if (maxPrice !== null) {
+      qb.andWhere('product.price <= :maxPrice', { maxPrice });
+    }
+
+    const campus = query?.campus?.trim();
+    if (campus) {
+      let campusKeyword = campus;
+      const parenMatch = campusKeyword.match(/\(([^)]+)\)/);
+      const dashMatch = campusKeyword.match(/\s-\s([A-Za-z0-9]{2,10})\s*$/);
+      if (parenMatch && parenMatch[1]) {
+        campusKeyword = parenMatch[1].trim();
+      } else if (dashMatch && dashMatch[1]) {
+        campusKeyword = dashMatch[1].trim();
       }
 
-      findConditions = [
-        {
-          ...baseWhere,
-          campus: ILike(`%${query.campus}%`),
-        },
-        {
-          ...baseWhere,
-          campus: ILike(`%${campusKeyword}%`),
-        },
-      ];
+      qb.andWhere('(product.campus ILIKE :campusFull OR product.campus ILIKE :campusKeyword)', {
+        campusFull: `%${campus}%`,
+        campusKeyword: `%${campusKeyword}%`,
+      });
     }
 
     const [products, totalActiveMarketCount] = await Promise.all([
-      this.productRepository.find({
-        where: findConditions,
-        order: { createdAt: 'DESC' },
-      }),
+      qb.getMany(),
       this.productRepository
         .createQueryBuilder('product')
         .leftJoin('product.user', 'user')
@@ -168,9 +253,10 @@ export class ProductsService implements OnModuleInit {
         .getCount(),
     ]);
 
-    const filteredProducts = query?.search
+    const search = query?.search?.trim();
+    const filteredProducts = search
       ? products.filter((p) => {
-          const keyword = query.search.toLowerCase();
+          const keyword = search.toLowerCase();
           return (
             p.title.toLowerCase().includes(keyword) ||
             p.description.toLowerCase().includes(keyword) ||
@@ -372,13 +458,16 @@ export class ProductsService implements OnModuleInit {
     if (product.moderationStatus !== 'approved') {
       throw new BadRequestException('Không thể thay đổi trạng thái tin đăng chưa được duyệt hoặc đang bị ẩn');
     }
-    if (product.status === 'Đã bán' && status === 'Đang bán') {
+    if (product.status === 'Đã bán' && status !== 'Đã bán') {
       const reviewCount = await this.reviewRepository.count({
         where: { productId: product.id },
       });
       if (reviewCount > 0) {
         throw new BadRequestException('Sản phẩm đã có đánh giá hoàn tất giao dịch, không thể mở bán lại');
       }
+    }
+    if (buyerId && String(buyerId) === String(userId)) {
+      throw new BadRequestException('Không thể chọn chính mình làm người mua');
     }
     product.status = status;
     if (buyerId !== undefined) {
