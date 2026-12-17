@@ -24,6 +24,8 @@ export class ChatService {
     private readonly messageRepository: Repository<Message>,
     @InjectRepository(Product)
     private readonly productRepository: Repository<Product>,
+    @InjectRepository(User)
+    private readonly userRepository: Repository<User>,
     private readonly supabaseService: SupabaseService,
     private readonly chatGateway: ChatGateway,
   ) {}
@@ -52,6 +54,7 @@ export class ChatService {
       price: Number(product.price),
       images: product.images || [],
       status: product.status,
+      moderationStatus: product.moderationStatus,
       buyerId: product.buyerId ?? null,
     };
   }
@@ -145,6 +148,16 @@ export class ChatService {
     });
 
     if (!conversation) {
+      if (product.moderationStatus !== 'approved') {
+        throw new BadRequestException('Không thể nhắn tin cho tin đăng chưa được duyệt hoặc đang bị ẩn');
+      }
+      const seller = await this.userRepository.findOne({
+        where: { id: product.userId },
+        select: ['id', 'isBanned'],
+      });
+      if (!seller || seller.isBanned) {
+        throw new BadRequestException('Không thể nhắn tin vì tài khoản người bán đã bị khóa');
+      }
       const created = this.conversationRepository.create({
         buyerId: userId,
         sellerId: product.userId,

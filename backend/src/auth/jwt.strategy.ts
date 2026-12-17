@@ -1,4 +1,4 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { Injectable, UnauthorizedException, ForbiddenException } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { ConfigService } from '@nestjs/config';
@@ -24,6 +24,9 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     const user = await this.userRepository.findOne({ where: { id: payload.sub } });
     if (!user) {
       throw new UnauthorizedException('Không tìm thấy người dùng');
+    }
+    if (user.isBanned) {
+      throw new ForbiddenException('Tài khoản đã bị khóa do vi phạm quy chế');
     }
     const { passwordHash, ...result } = user;
     return result;

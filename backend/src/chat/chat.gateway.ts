@@ -15,6 +15,7 @@ import { Repository, Not } from 'typeorm';
 import { Server, Socket } from 'socket.io';
 import { Conversation } from './conversation.entity.js';
 import { Message } from './message.entity.js';
+import { User } from '../users/user.entity.js';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -58,6 +59,8 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     private readonly conversationRepository: Repository<Conversation>,
     @InjectRepository(Message)
     private readonly messageRepository: Repository<Message>,
+    @InjectRepository(User)
+    private readonly userRepository: Repository<User>,
   ) {}
 
   private extractToken(client: Socket): string | null {
@@ -113,6 +116,21 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
       }
 
       const userId = String(payload.sub);
+      if (!UUID_REGEX.test(userId)) {
+        client.disconnect(true);
+        return;
+      }
+
+      const user = await this.userRepository.findOne({
+        where: { id: userId },
+        select: ['id', 'isBanned'],
+      });
+      if (!user || user.isBanned) {
+        this.logger.warn(`Socket ${client.id} thuộc tài khoản không tồn tại hoặc đã bị khóa (${userId}), ngắt kết nối.`);
+        client.disconnect(true);
+        return;
+      }
+
       client.data.userId = userId;
       await client.join(`user:${userId}`);
       this.logger.debug(`Socket ${client.id} đã kết nối và join phòng user:${userId}`);
@@ -124,6 +142,12 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
 
   handleDisconnect(client: Socket) {
     this.logger.debug(`Socket ${client.id} đã ngắt kết nối`);
+  }
+
+  disconnectUser(userId: string) {
+    if (!this.server || !userId) return;
+    this.logger.warn(`Ngắt toàn bộ kết nối WebSocket của người dùng bị khóa: ${userId}`);
+    this.server.in(`user:${userId}`).disconnectSockets(true);
   }
 
   @SubscribeMessage('join_conversation')
@@ -211,6 +235,14 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
   emitConversationUpdated(userId: string, conversation: any) {
     if (!this.server) return;
     this.server.to(`user:${userId}`).emit('conversation_updated', conversation);
+  }
+
+  emitModerationUpdated(userId?: string | null, payload?: Record<string, any>) {
+    if (!this.server || !userId) return;
+    this.server.to(`user:${userId}`).emit('moderation_updated', {
+      ...(payload || {}),
+      updatedAt: new Date().toISOString(),
+    });
   }
 
   emitMessagesRead(conversationId: string, participantIds: string[], readerId: string) {

@@ -12,7 +12,6 @@ import { Banner } from './components/Banner';
 import { Filters } from './components/Filters';
 import { ProductCard } from './components/ProductCard';
 import { ProductDetailModal } from './components/ProductDetailModal';
-import { NotificationModal } from './components/NotificationModal';
 import { CreateProductModal } from './components/CreateProductModal';
 import { AuthModal } from './components/AuthModal';
 import { VerifyStudentModal } from './components/VerifyStudentModal';
@@ -34,7 +33,7 @@ function sortConversations(list: ChatConversation[]): ChatConversation[] {
 
 export function App() {
   const [products, setProducts] = useState<Product[]>([]);
-  const [totalProducts, setTotalProducts] = useState<number>(0);
+  const [totalActiveMarketCount, setTotalActiveMarketCount] = useState<number>(0);
   const [categories, setCategories] = useState<CategoryItem[]>(DEFAULT_META_CATEGORIES);
   const [campuses, setCampuses] = useState<CampusItem[]>(DEFAULT_META_CAMPUSES);
   const [loading, setLoading] = useState<boolean>(true);
@@ -68,7 +67,10 @@ export function App() {
 
   const [isViewingFavorites, setIsViewingFavorites] = useState<boolean>(false);
   const [isMyListingsOpen, setIsMyListingsOpen] = useState<boolean>(false);
+  const [myListingsRefreshKey, setMyListingsRefreshKey] = useState<number>(0);
   const [hiddenListingsCount, setHiddenListingsCount] = useState<number>(0);
+  const [flaggedListings, setFlaggedListings] = useState<Product[]>([]);
+  const [appealResolvedListings, setAppealResolvedListings] = useState<Product[]>([]);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [isAdminModalOpen, setIsAdminModalOpen] = useState(false);
   const [isLogoutConfirmOpen, setIsLogoutConfirmOpen] = useState(false);
@@ -78,8 +80,6 @@ export function App() {
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [isDetailOpen, setIsDetailOpen] = useState<boolean>(false);
 
-  const [modalType, setModalType] = useState<'login' | 'favorites' | null>(null);
-  const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState<boolean>(false);
 
   const [isAuthModalOpen, setIsAuthModalOpen] = useState<boolean>(false);
@@ -96,6 +96,7 @@ export function App() {
   const socketRef = useRef<Socket | null>(null);
   const isChatOpenRef = useRef<boolean>(false);
   const activeConversationIdRef = useRef<string | null>(null);
+  const fetchProductsRef = useRef<() => Promise<void>>(async () => {});
 
   useEffect(() => {
     isChatOpenRef.current = isChatOpen;
@@ -125,9 +126,56 @@ export function App() {
     );
   }, []);
 
+  const fetchProfile = useCallback(async () => {
+    const token = localStorage.getItem('tnu_access_token');
+    if (!token) return;
+    try {
+      const res = await fetch(`${API_URL}/api/auth/me`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      if (!res.ok) throw new Error('Unauthorized');
+      const userData = await res.json();
+      setUser(userData);
+    } catch {
+      localStorage.removeItem('tnu_access_token');
+      setUser(null);
+    }
+  }, []);
+
+  // Fetch logged-in user's listings to drive notification bell & hidden count
+  const fetchHiddenListingsCount = useCallback(async () => {
+    const token = localStorage.getItem('tnu_access_token');
+    if (!user?.id || !token || user.role === 'admin') {
+      setHiddenListingsCount(0);
+      setFlaggedListings([]);
+      setAppealResolvedListings([]);
+      return;
+    }
+    try {
+      const res = await fetch(`${API_URL}/api/products/mine`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) return;
+      const data: Product[] = await res.json();
+      if (Array.isArray(data)) {
+        setHiddenListingsCount(data.filter((item) => item.moderationStatus === 'hidden').length);
+        setFlaggedListings(data.filter((item) => item.moderationStatus === 'flagged'));
+        setAppealResolvedListings(
+          data.filter(
+            (item) => item.appealStatus === 'approved' || item.appealStatus === 'rejected',
+          ),
+        );
+      }
+    } catch {
+      // Bỏ qua lỗi mạng tạm thời
+    }
+  }, [user?.id, user?.role]);
+
   const fetchConversations = useCallback(async () => {
     const token = localStorage.getItem('tnu_access_token');
-    if (!token || !user?.id) return;
+    if (!token || !user?.id || user.role === 'admin') return;
     setLoadingConversations(true);
     try {
       const res = await fetch(`${API_URL}/api/chat/conversations`, {
@@ -151,7 +199,7 @@ export function App() {
     } finally {
       setLoadingConversations(false);
     }
-  }, [user?.id]);
+  }, [user?.id, user?.role]);
 
   // Connect / disconnect Socket.IO cleanly on user login / logout
   useEffect(() => {
@@ -178,6 +226,15 @@ export function App() {
     socketRef.current = socket;
     setChatSocket(socket);
 
+    let hasConnectedOnce = false;
+    const handleConnect = () => {
+      if (hasConnectedOnce) {
+        fetchConversations();
+      } else {
+        hasConnectedOnce = true;
+      }
+    };
+
     const handleConversationUpdated = (updated: ChatConversation) => {
       if (!updated?.id) return;
       upsertConversation(updated);
@@ -189,46 +246,51 @@ export function App() {
       }
     };
 
+    const handleModerationUpdated = () => {
+      fetchProfile();
+      fetchHiddenListingsCount();
+      fetchProductsRef.current();
+      setMyListingsRefreshKey((k) => k + 1);
+    };
+
+    socket.on('connect', handleConnect);
     socket.on('conversation_updated', handleConversationUpdated);
     socket.on('messages_read', handleMessagesRead);
+    socket.on('moderation_updated', handleModerationUpdated);
 
     return () => {
+      socket.off('connect', handleConnect);
       socket.off('conversation_updated', handleConversationUpdated);
       socket.off('messages_read', handleMessagesRead);
+      socket.off('moderation_updated', handleModerationUpdated);
       socket.disconnect();
       if (socketRef.current === socket) {
         socketRef.current = null;
       }
       setChatSocket((prev) => (prev === socket ? null : prev));
     };
-  }, [user?.id, fetchConversations, upsertConversation, markConversationReadLocal]);
+  }, [
+    user?.id,
+    fetchConversations,
+    fetchProfile,
+    fetchHiddenListingsCount,
+    upsertConversation,
+    markConversationReadLocal,
+  ]);
 
   // Check auth on load if token exists
   useEffect(() => {
-    const token = localStorage.getItem('tnu_access_token');
-    if (token) {
-      fetch(`${API_URL}/api/auth/me`, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      })
-        .then((res) => {
-          if (!res.ok) throw new Error('Unauthorized');
-          return res.json();
-        })
-        .then((userData) => {
-          setUser(userData);
-        })
-        .catch(() => {
-          localStorage.removeItem('tnu_access_token');
-          setUser(null);
-        });
-    }
-  }, []);
+    fetchProfile();
+  }, [fetchProfile]);
 
   // Reload favorites whenever user account changes (DB when logged in, localStorage when guest)
   useEffect(() => {
     const token = localStorage.getItem('tnu_access_token');
+    if (user?.role === 'admin') {
+      setFavorites([]);
+      setIsViewingFavorites(false);
+      return;
+    }
     if (user?.id && token) {
       let cancelled = false;
       fetch(`${API_URL}/api/favorites`, {
@@ -271,7 +333,7 @@ export function App() {
     } catch {
       setFavorites([]);
     }
-  }, [user?.id, favoritesKey]);
+  }, [user?.id, user?.role, favoritesKey]);
 
   // Fetch dynamic categories & campuses from DB (fallback to static TNU defaults on error)
   const fetchMeta = useCallback(async () => {
@@ -330,9 +392,12 @@ export function App() {
           : Array.isArray(data?.data)
             ? data.data
             : [];
-      const total = typeof data?.total === 'number' ? data.total : items.length;
       setProducts(items);
-      setTotalProducts(total);
+      if (typeof data?.totalActiveMarketCount === 'number') {
+        setTotalActiveMarketCount(data.totalActiveMarketCount);
+      } else if (typeof data?.total === 'number' && !filters.category && !filters.campus && !filters.search && !filters.location) {
+        setTotalActiveMarketCount(data.total);
+      }
       setSelectedProduct((prev) =>
         prev ? items.find((item: Product) => item.id === prev.id) || prev : null,
       );
@@ -343,31 +408,11 @@ export function App() {
     }
   };
 
+  fetchProductsRef.current = fetchProducts;
+
   useEffect(() => {
     fetchProducts();
   }, [filters.category, filters.campus, filters.search, filters.location, user?.id]);
-
-  // Fetch count of logged-in user's listings currently hidden due to moderation
-  const fetchHiddenListingsCount = useCallback(async () => {
-    const token = localStorage.getItem('tnu_access_token');
-    if (!user?.id || !token) {
-      setHiddenListingsCount(0);
-      return;
-    }
-    try {
-      const res = await fetch(`${API_URL}/api/products/mine`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (!res.ok) return;
-      const data: Product[] = await res.json();
-      if (Array.isArray(data)) {
-        const count = data.filter((item) => item.moderationStatus === 'hidden').length;
-        setHiddenListingsCount(count);
-      }
-    } catch {
-      // Bỏ qua lỗi mạng tạm thời
-    }
-  }, [user?.id]);
 
   useEffect(() => {
     fetchHiddenListingsCount();
@@ -439,14 +484,9 @@ export function App() {
     });
   };
 
-  const openModal = (type: 'login' | 'favorites') => {
-    if (type === 'login') {
-      setAuthModalTab('login');
-      setIsAuthModalOpen(true);
-    } else {
-      setModalType(type);
-      setIsModalOpen(true);
-    }
+  const openLoginModal = () => {
+    setAuthModalTab('login');
+    setIsAuthModalOpen(true);
   };
 
   const handleOpenChatModal = () => {
@@ -510,6 +550,8 @@ export function App() {
     setConversations([]);
     setUser(null);
     setHiddenListingsCount(0);
+    setFlaggedListings([]);
+    setAppealResolvedListings([]);
     setIsMyListingsOpen(false);
     setIsAdminModalOpen(false);
     setIsProfileModalOpen(false);
@@ -526,9 +568,20 @@ export function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const visibleHiddenListingsCount = user && user.role !== 'admin' ? hiddenListingsCount : 0;
-  const visibleUnreadMessagesCount = user ? totalUnreadMessages : 0;
-  const hasMobileAlertDot = visibleUnreadMessagesCount > 0 || visibleHiddenListingsCount > 0;
+  const isStudentUser = Boolean(user && user.role !== 'admin');
+  const visibleHiddenListingsCount = isStudentUser ? hiddenListingsCount : 0;
+  const visibleFlaggedListings = isStudentUser ? flaggedListings : [];
+  const visibleAppealResolvedListings = isStudentUser ? appealResolvedListings : [];
+  const verificationRejected =
+    isStudentUser && !user.isVerified && user.verificationStatus === 'rejected'
+      ? { note: user.verificationNote }
+      : null;
+  const visibleUnreadMessagesCount = isStudentUser ? totalUnreadMessages : 0;
+  const hasMobileAlertDot =
+    visibleUnreadMessagesCount > 0 ||
+    visibleHiddenListingsCount > 0 ||
+    visibleFlaggedListings.length > 0 ||
+    Boolean(verificationRejected);
 
   const activeSidebarItem: SidebarActiveItem = isAdminModalOpen
     ? 'admin'
@@ -574,14 +627,20 @@ export function App() {
         isMobileOpen={isMobileSidebarOpen}
         onCloseMobile={() => setIsMobileSidebarOpen(false)}
         onSelectExplore={handleSelectExplore}
-        onOpenCreateModal={() => setIsCreateModalOpen(true)}
+        onOpenCreateModal={() => {
+          if (!user) {
+            openLoginModal();
+            return;
+          }
+          setIsCreateModalOpen(true);
+        }}
         onOpenChatModal={handleOpenChatModal}
         onSelectFavorites={() => setIsViewingFavorites(true)}
         onOpenMyListingsModal={() => setIsMyListingsOpen(true)}
         onOpenAiChat={() => setIsAiChatOpen(true)}
         onOpenAdminModal={() => setIsAdminModalOpen(true)}
         onOpenProfileModal={() => setIsProfileModalOpen(true)}
-        onOpenLoginModal={() => openModal('login')}
+        onOpenLoginModal={openLoginModal}
         onRequestLogout={() => setIsLogoutConfirmOpen(true)}
       />
 
@@ -592,13 +651,17 @@ export function App() {
           onOpenMobileMenu={() => setIsMobileSidebarOpen(true)}
           onSelectHome={handleSelectExplore}
           hiddenListingsCount={visibleHiddenListingsCount}
+          flaggedListings={visibleFlaggedListings}
+          appealResolvedListings={visibleAppealResolvedListings}
+          verificationRejected={verificationRejected}
           hasMobileAlertDot={hasMobileAlertDot}
           onOpenMyListings={() => setIsMyListingsOpen(true)}
+          onOpenProfile={() => setIsProfileModalOpen(true)}
           onOpenAiChat={() => setIsAiChatOpen(true)}
         />
 
       <main className="w-full max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 flex-1 pb-24 lg:pt-5 lg:pb-24 lg:space-y-5">
-        <Banner totalProducts={totalProducts} />
+        <Banner totalProducts={totalActiveMarketCount} />
 
         {filters.location && (
           <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-2xl mb-4 sm:mb-6 lg:mb-0 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm shadow-sm">
@@ -738,6 +801,7 @@ export function App() {
               <ProductCard
                 key={product.id}
                 product={product}
+                user={user}
                 isFavorite={favorites.includes(product.id)}
                 onToggleFavorite={handleToggleFavorite}
                 onSelect={(p) => {
@@ -779,7 +843,7 @@ export function App() {
         onToggleFavorite={handleToggleFavorite}
         onStartChat={handleStartChat}
         onSelectProductById={handleSelectProductById}
-        onRequireLogin={() => openModal('login')}
+        onRequireLogin={openLoginModal}
         onProductUpdated={fetchProducts}
         onOpenAdmin={() => setIsAdminModalOpen(true)}
         user={user}
@@ -814,6 +878,7 @@ export function App() {
         }}
         categories={categories}
         campuses={campuses}
+        refreshKey={myListingsRefreshKey}
       />
 
       {/* Admin Moderation Modal */}
@@ -845,21 +910,17 @@ export function App() {
           setIsProfileModalOpen(false);
           setIsAdminModalOpen(true);
         }}
-      />
-
-      {/* Notification Modal */}
-      <NotificationModal
-        type={modalType}
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        favoritesCount={favorites.length}
+        campuses={campuses}
       />
 
       {/* Create Product Modal */}
       <CreateProductModal
         isOpen={isCreateModalOpen}
         onClose={() => setIsCreateModalOpen(false)}
-        onSuccess={fetchProducts}
+        onSuccess={() => {
+          fetchProducts();
+          fetchHiddenListingsCount();
+        }}
         user={user}
         categories={categories}
         campuses={campuses}
@@ -871,6 +932,7 @@ export function App() {
         onClose={() => setIsAuthModalOpen(false)}
         initialTab={authModalTab}
         user={user}
+        campuses={campuses}
         onSuccess={(loggedInUser) => {
           setUser(loggedInUser);
         }}

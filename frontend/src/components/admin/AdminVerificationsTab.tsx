@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   CheckCircle2,
   XCircle,
@@ -11,9 +11,11 @@ import {
   User,
   GraduationCap,
   Sparkles,
+  RefreshCw,
 } from 'lucide-react';
 import { API_URL } from '../../config';
 import type { StudentVerificationItem, VerificationStatus } from '../../types';
+import { ConfirmActionModal } from '../ConfirmActionModal';
 
 interface AdminVerificationsTabProps {
   refreshKey: number;
@@ -38,17 +40,29 @@ export const AdminVerificationsTab: React.FC<AdminVerificationsTabProps> = ({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [processingId, setProcessingId] = useState<string | null>(null);
+  const [reloadingImageId, setReloadingImageId] = useState<string | null>(null);
+  const [imageFailedIds, setImageFailedIds] = useState<Record<string, boolean>>({});
+  const retriedImageIdsRef = useRef<Set<string>>(new Set());
 
-  const [zoomImage, setZoomImage] = useState<{ url: string; title: string } | null>(null);
+  const [draftEdits, setDraftEdits] = useState<
+    Record<string, { studentId: string; university: string }>
+  >({});
+
+  const [zoomImage, setZoomImage] = useState<{
+    itemId: string;
+    url: string;
+    title: string;
+  } | null>(null);
+  const [approveTarget, setApproveTarget] = useState<StudentVerificationItem | null>(null);
   const [rejectTarget, setRejectTarget] = useState<StudentVerificationItem | null>(null);
   const [rejectReason, setRejectReason] = useState('');
 
   const getToken = () =>
     localStorage.getItem('tnu_access_token') || localStorage.getItem('access_token');
 
-  const fetchVerifications = useCallback(async () => {
+  const fetchVerifications = useCallback(async (silent = false) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       setError(null);
       const token = getToken();
       const query = statusFilter ? `?status=${statusFilter}` : '';
@@ -62,32 +76,89 @@ export const AdminVerificationsTab: React.FC<AdminVerificationsTabProps> = ({
         throw new Error(errData?.message || 'Không thể tải danh sách hồ sơ xác thực thẻ SV');
       }
       const data: StudentVerificationItem[] = await res.json();
-      setItems(Array.isArray(data) ? data : []);
+      const list = Array.isArray(data) ? data : [];
+      setItems(list);
+      setZoomImage((prev) => {
+        if (!prev) return null;
+        const updated = list.find((v) => v.id === prev.itemId);
+        const freshUrl = updated?.cardImageUrl || updated?.signedUrl;
+        return freshUrl ? { ...prev, url: freshUrl } : prev;
+      });
       if (!statusFilter && onPendingCountChange) {
         onPendingCountChange(
-          (Array.isArray(data) ? data : []).filter((v) => v.status === 'pending').length,
+          list.filter((v) => v.status === 'pending').length,
         );
       }
+      return list;
     } catch (err: any) {
       setError(err?.message || 'Lỗi kết nối máy chủ');
+      return null;
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [statusFilter, onPendingCountChange]);
 
   useEffect(() => {
+    retriedImageIdsRef.current.clear();
+    setImageFailedIds({});
     fetchVerifications();
   }, [fetchVerifications, refreshKey]);
+
+  const handleReloadImage = async (itemId: string) => {
+    if (reloadingImageId) return;
+    setReloadingImageId(itemId);
+    setImageFailedIds((prev) => ({ ...prev, [itemId]: false }));
+    try {
+      await fetchVerifications(true);
+    } finally {
+      setReloadingImageId(null);
+    }
+  };
+
+  const handleImageError = (itemId: string) => {
+    if (!retriedImageIdsRef.current.has(itemId)) {
+      retriedImageIdsRef.current.add(itemId);
+      handleReloadImage(itemId);
+    } else {
+      setImageFailedIds((prev) => ({ ...prev, [itemId]: true }));
+    }
+  };
+
+  const getDraftValues = (item: StudentVerificationItem) => {
+    if (draftEdits[item.id]) return draftEdits[item.id];
+    return {
+      studentId: item.studentId || item.ocrResult?.studentId || item.user?.studentId || '',
+      university: item.university || item.ocrResult?.university || item.user?.university || '',
+    };
+  };
+
+  const updateDraftField = (
+    item: StudentVerificationItem,
+    field: 'studentId' | 'university',
+    value: string,
+  ) => {
+    const current = getDraftValues(item);
+    setDraftEdits((prev) => ({
+      ...prev,
+      [item.id]: {
+        ...current,
+        [field]: value,
+      },
+    }));
+  };
 
   const handleReview = async (
     item: StudentVerificationItem,
     status: 'approved' | 'rejected',
     adminNote?: string,
   ) => {
+    if (processingId) return;
     if (status === 'rejected' && (!adminNote || !adminNote.trim())) {
       alert('Vui lòng nhập lý do từ chối hồ sơ xác thực.');
       return;
     }
+
+    const draft = getDraftValues(item);
 
     try {
       setProcessingId(item.id);
@@ -101,6 +172,12 @@ export const AdminVerificationsTab: React.FC<AdminVerificationsTabProps> = ({
         body: JSON.stringify({
           status,
           adminNote: adminNote?.trim() || undefined,
+          ...(status === 'approved'
+            ? {
+                studentId: draft.studentId.trim() || undefined,
+                university: draft.university.trim() || undefined,
+              }
+            : {}),
         }),
       });
       if (!res.ok) {
@@ -108,6 +185,7 @@ export const AdminVerificationsTab: React.FC<AdminVerificationsTabProps> = ({
         throw new Error(errData?.message || 'Không thể cập nhật trạng thái hồ sơ');
       }
 
+      setApproveTarget(null);
       setRejectTarget(null);
       setRejectReason('');
       await fetchVerifications();
@@ -198,7 +276,11 @@ export const AdminVerificationsTab: React.FC<AdminVerificationsTabProps> = ({
             const displayName = item.user?.fullName || item.ocrResult?.fullName || 'Sinh viên TNU';
             const displayStudentId = item.studentId || item.ocrResult?.studentId || item.user?.studentId || 'Chưa rõ';
             const displayUniversity = item.university || item.ocrResult?.university || item.user?.university || 'Chưa rõ';
+            const draft = getDraftValues(item);
             const isBusy = processingId === item.id;
+            const isAnyBusy = processingId !== null;
+            const isImageFailed = Boolean(imageFailedIds[item.id]);
+            const isReloadingImg = reloadingImageId === item.id;
 
             return (
               <div
@@ -206,18 +288,23 @@ export const AdminVerificationsTab: React.FC<AdminVerificationsTabProps> = ({
                 className="bg-white border border-slate-200/80 rounded-xl p-4 flex flex-col lg:flex-row gap-4"
               >
                 {/* Card thumbnail */}
-                <div className="w-full lg:w-52 shrink-0">
-                  {imageUrl ? (
+                <div className="w-full lg:w-52 shrink-0 space-y-1.5">
+                  {imageUrl && !isImageFailed ? (
                     <button
                       type="button"
                       onClick={() =>
-                        setZoomImage({ url: imageUrl, title: `Thẻ SV — ${displayName}` })
+                        setZoomImage({
+                          itemId: item.id,
+                          url: imageUrl,
+                          title: `Thẻ SV — ${displayName}`,
+                        })
                       }
                       className="relative group w-full aspect-[16/10] rounded-lg overflow-hidden border border-slate-200/80 bg-slate-50 block"
                     >
                       <img
                         src={imageUrl}
                         alt={`Thẻ SV ${displayName}`}
+                        onError={() => handleImageError(item.id)}
                         className="w-full h-full object-cover"
                       />
                       <span className="absolute inset-0 bg-slate-900/45 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5 text-white text-xs font-medium">
@@ -226,11 +313,23 @@ export const AdminVerificationsTab: React.FC<AdminVerificationsTabProps> = ({
                       </span>
                     </button>
                   ) : (
-                    <div className="w-full aspect-[16/10] rounded-lg border border-dashed border-slate-300 bg-slate-50 flex flex-col items-center justify-center text-slate-400 text-xs gap-1">
+                    <div className="w-full aspect-[16/10] rounded-lg border border-dashed border-slate-300 bg-slate-50 flex flex-col items-center justify-center text-slate-400 text-xs gap-1.5 p-2 text-center">
                       <IdCard className="w-5 h-5" strokeWidth={1.75} />
-                      <span>Không có link ảnh</span>
+                      <span>{isImageFailed ? 'Ảnh hết hạn hoặc lỗi tải' : 'Không có link ảnh'}</span>
                     </div>
                   )}
+                  <button
+                    type="button"
+                    disabled={isReloadingImg}
+                    onClick={() => handleReloadImage(item.id)}
+                    className="w-full py-1 px-2 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 text-[11px] font-medium inline-flex items-center justify-center gap-1 transition disabled:opacity-50"
+                  >
+                    <RefreshCw
+                      className={`w-3 h-3 ${isReloadingImg ? 'animate-spin' : ''}`}
+                      strokeWidth={1.75}
+                    />
+                    <span>{isReloadingImg ? 'Đang tải lại...' : 'Tải lại ảnh'}</span>
+                  </button>
                 </div>
 
                 {/* Info */}
@@ -262,18 +361,38 @@ export const AdminVerificationsTab: React.FC<AdminVerificationsTabProps> = ({
                     </div>
                     <div>
                       <span className="text-slate-500 block text-[11px]">MSSV</span>
-                      <span className="font-semibold text-slate-900 tabular-nums mt-0.5 block">
-                        {displayStudentId}
-                      </span>
+                      {item.status !== 'approved' ? (
+                        <input
+                          type="text"
+                          value={draft.studentId}
+                          onChange={(e) => updateDraftField(item, 'studentId', e.target.value)}
+                          placeholder="Nhập/sửa MSSV..."
+                          className="mt-1 w-full px-2 py-1 text-xs font-semibold text-slate-900 bg-white border border-slate-200 rounded-md focus:outline-none focus:border-emerald-500 tabular-nums"
+                        />
+                      ) : (
+                        <span className="font-semibold text-slate-900 tabular-nums mt-0.5 block">
+                          {displayStudentId}
+                        </span>
+                      )}
                     </div>
                     <div>
                       <span className="text-slate-500 text-[11px] inline-flex items-center gap-1">
                         <GraduationCap className="w-3.5 h-3.5" strokeWidth={1.75} />
                         Trường
                       </span>
-                      <span className="font-medium text-slate-900 mt-0.5 block">
-                        {displayUniversity}
-                      </span>
+                      {item.status !== 'approved' ? (
+                        <input
+                          type="text"
+                          value={draft.university}
+                          onChange={(e) => updateDraftField(item, 'university', e.target.value)}
+                          placeholder="Nhập/sửa tên trường..."
+                          className="mt-1 w-full px-2 py-1 text-xs font-medium text-slate-900 bg-white border border-slate-200 rounded-md focus:outline-none focus:border-emerald-500"
+                        />
+                      ) : (
+                        <span className="font-medium text-slate-900 mt-0.5 block">
+                          {displayUniversity}
+                        </span>
+                      )}
                     </div>
                   </div>
 
@@ -319,7 +438,11 @@ export const AdminVerificationsTab: React.FC<AdminVerificationsTabProps> = ({
                       <button
                         type="button"
                         onClick={() =>
-                          setZoomImage({ url: imageUrl, title: `Thẻ SV — ${displayName}` })
+                          setZoomImage({
+                            itemId: item.id,
+                            url: imageUrl,
+                            title: `Thẻ SV — ${displayName}`,
+                          })
                         }
                         className="px-3 py-1.5 rounded-lg text-xs font-medium bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 transition inline-flex items-center gap-1.5"
                       >
@@ -331,7 +454,7 @@ export const AdminVerificationsTab: React.FC<AdminVerificationsTabProps> = ({
                     {item.status !== 'rejected' && (
                       <button
                         type="button"
-                        disabled={isBusy}
+                        disabled={isAnyBusy}
                         onClick={() => {
                           setRejectTarget(item);
                           setRejectReason(item.adminNote || '');
@@ -346,8 +469,8 @@ export const AdminVerificationsTab: React.FC<AdminVerificationsTabProps> = ({
                     {item.status !== 'approved' && (
                       <button
                         type="button"
-                        disabled={isBusy}
-                        onClick={() => handleReview(item, 'approved')}
+                        disabled={isAnyBusy}
+                        onClick={() => setApproveTarget(item)}
                         className="px-3 py-1.5 rounded-lg text-xs font-medium bg-emerald-600 hover:bg-emerald-700 text-white transition inline-flex items-center gap-1.5 disabled:opacity-50"
                       >
                         {isBusy ? (
@@ -376,20 +499,35 @@ export const AdminVerificationsTab: React.FC<AdminVerificationsTabProps> = ({
             onClick={(e) => e.stopPropagation()}
             className="bg-white rounded-2xl max-w-3xl w-full overflow-hidden shadow-2xl border border-slate-200"
           >
-            <div className="flex items-center justify-between px-4 py-3 border-b border-slate-200/80">
-              <span className="font-semibold text-sm text-slate-900">{zoomImage.title}</span>
-              <button
-                type="button"
-                onClick={() => setZoomImage(null)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition"
-              >
-                <X className="w-4 h-4" strokeWidth={1.75} />
-              </button>
+            <div className="flex items-center justify-between px-4 py-3 border-b border-slate-200/80 gap-2">
+              <span className="font-semibold text-sm text-slate-900 truncate">{zoomImage.title}</span>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  disabled={reloadingImageId === zoomImage.itemId}
+                  onClick={() => handleReloadImage(zoomImage.itemId)}
+                  className="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 inline-flex items-center gap-1.5 transition disabled:opacity-50"
+                >
+                  <RefreshCw
+                    className={`w-3.5 h-3.5 ${reloadingImageId === zoomImage.itemId ? 'animate-spin' : ''}`}
+                    strokeWidth={1.75}
+                  />
+                  <span>Tải lại ảnh</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setZoomImage(null)}
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition"
+                >
+                  <X className="w-4 h-4" strokeWidth={1.75} />
+                </button>
+              </div>
             </div>
             <div className="p-4 bg-slate-950 flex items-center justify-center max-h-[75vh] overflow-auto">
               <img
                 src={zoomImage.url}
                 alt={zoomImage.title}
+                onError={() => handleImageError(zoomImage.itemId)}
                 className="max-w-full max-h-[70vh] object-contain rounded-lg"
               />
             </div>
@@ -422,11 +560,12 @@ export const AdminVerificationsTab: React.FC<AdminVerificationsTabProps> = ({
             <div className="flex justify-end gap-2">
               <button
                 type="button"
+                disabled={processingId === rejectTarget.id}
                 onClick={() => {
                   setRejectTarget(null);
                   setRejectReason('');
                 }}
-                className="px-3.5 py-2 rounded-lg text-xs font-medium bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 transition"
+                className="px-3.5 py-2 rounded-lg text-xs font-medium bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 transition disabled:opacity-50"
               >
                 Hủy
               </button>
@@ -434,14 +573,42 @@ export const AdminVerificationsTab: React.FC<AdminVerificationsTabProps> = ({
                 type="button"
                 disabled={processingId === rejectTarget.id}
                 onClick={() => handleReview(rejectTarget, 'rejected', rejectReason)}
-                className="px-3.5 py-2 rounded-lg text-xs font-medium bg-rose-600 hover:bg-rose-700 text-white transition disabled:opacity-50"
+                className="px-3.5 py-2 rounded-lg text-xs font-medium bg-rose-600 hover:bg-rose-700 text-white transition disabled:opacity-50 inline-flex items-center gap-1.5"
               >
-                Xác nhận từ chối
+                {processingId === rejectTarget.id && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                <span>Xác nhận từ chối</span>
               </button>
             </div>
           </div>
         </div>
       )}
+      {/* Approve Confirm Modal */}
+      <ConfirmActionModal
+        isOpen={Boolean(approveTarget)}
+        title="Xác nhận duyệt thẻ sinh viên"
+        message={
+          approveTarget ? (
+            <>
+              Bạn có chắc chắn muốn duyệt và cấp tích xanh cho{' '}
+              <strong className="text-slate-900">
+                {approveTarget.user?.fullName || approveTarget.user?.email}
+              </strong>
+              ?
+            </>
+          ) : (
+            ''
+          )
+        }
+        confirmLabel="Duyệt cấp tích xanh"
+        tone="emerald"
+        loading={Boolean(approveTarget && processingId === approveTarget.id)}
+        onCancel={() => setApproveTarget(null)}
+        onConfirm={() => {
+          if (approveTarget) {
+            handleReview(approveTarget, 'approved');
+          }
+        }}
+      />
     </div>
   );
 };

@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { Favorite } from './favorite.entity.js';
@@ -24,24 +24,32 @@ export class FavoritesService {
       order: { createdAt: 'DESC' },
     });
 
-    const validFavorites = favorites.filter((fav) => Boolean(fav.product));
+    const approvedFavorites = favorites.filter(
+      (fav) => Boolean(fav.product) && fav.product.moderationStatus === 'approved',
+    );
 
     const sellerIds = Array.from(
       new Set(
-        validFavorites
+        approvedFavorites
           .map((fav) => fav.product?.userId)
           .filter((id): id is string => Boolean(id)),
       ),
     );
 
     let verifiedMap = new Map<string, boolean>();
+    let bannedSet = new Set<string>();
     if (sellerIds.length > 0) {
       const sellers = await this.userRepository.find({
         where: { id: In(sellerIds) },
-        select: ['id', 'isVerified'],
+        select: ['id', 'isVerified', 'isBanned'],
       });
       verifiedMap = new Map(sellers.map((s) => [s.id, s.isVerified === true]));
+      bannedSet = new Set(sellers.filter((s) => s.isBanned === true).map((s) => s.id));
     }
+
+    const validFavorites = approvedFavorites.filter(
+      (fav) => !fav.product.userId || !bannedSet.has(fav.product.userId),
+    );
 
     const products = validFavorites.map((fav) => ({
       ...fav.product,
@@ -62,7 +70,7 @@ export class FavoritesService {
   async toggleFavorite(userId: string, productId: string) {
     const product = await this.productRepository.findOne({
       where: { id: productId },
-      select: ['id'],
+      select: ['id', 'userId', 'moderationStatus'],
     });
     if (!product) {
       throw new NotFoundException(`Không tìm thấy sản phẩm với ID: ${productId}`);
@@ -79,6 +87,14 @@ export class FavoritesService {
         productId,
         message: 'Đã bỏ lưu tin khỏi danh sách yêu thích',
       };
+    }
+
+    if (product.userId && String(product.userId) === String(userId)) {
+      throw new BadRequestException('Bạn không thể tự lưu tin đăng của chính mình');
+    }
+
+    if (product.moderationStatus !== 'approved') {
+      throw new BadRequestException('Không thể lưu tin đăng chưa được duyệt hoặc đang bị ẩn');
     }
 
     try {

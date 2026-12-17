@@ -3,6 +3,9 @@ import { X, ShieldCheck, Upload, Loader2, AlertCircle, CheckCircle2, User, Hash,
 import { API_URL } from '../config';
 import { compressImage } from '../utils/imageCompress';
 
+const MAX_STUDENT_CARD_BYTES = 5 * 1024 * 1024;
+const ALLOWED_CARD_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+
 interface VerifyStudentModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -61,15 +64,28 @@ export const VerifyStudentModal: React.FC<VerifyStudentModalProps> = ({
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       const f = e.target.files[0];
-      const compressed = await compressImage(f, 1280, 0.82);
-      const nextUrl = URL.createObjectURL(compressed);
-      setPreviewUrl((prev) => {
-        if (prev) URL.revokeObjectURL(prev);
-        return nextUrl;
-      });
-      setFile(compressed);
-      setError(null);
-      setAiResult(null);
+      e.target.value = '';
+      if (!ALLOWED_CARD_TYPES.includes(f.type)) {
+        setError('Chỉ chấp nhận định dạng ảnh JPG, PNG hoặc WEBP.');
+        return;
+      }
+      try {
+        const compressed = await compressImage(f, 1280, 0.82);
+        if (compressed.size > MAX_STUDENT_CARD_BYTES) {
+          setError('Ảnh thẻ sinh viên vượt quá giới hạn tối đa 5MB. Vui lòng chọn ảnh nhẹ hơn.');
+          return;
+        }
+        const nextUrl = URL.createObjectURL(compressed);
+        setPreviewUrl((prev) => {
+          if (prev) URL.revokeObjectURL(prev);
+          return nextUrl;
+        });
+        setFile(compressed);
+        setError(null);
+        setAiResult(null);
+      } catch {
+        setError('Không thể xử lý tệp ảnh vừa chọn.');
+      }
     }
   };
 
@@ -166,8 +182,8 @@ export const VerifyStudentModal: React.FC<VerifyStudentModalProps> = ({
               <label className="border-2 border-dashed border-emerald-300 hover:border-emerald-500 rounded-2xl p-8 flex flex-col items-center justify-center cursor-pointer bg-emerald-50/40 hover:bg-emerald-50 transition-colors text-emerald-700">
                 <Upload className="w-8 h-8 mb-2 text-emerald-600" />
                 <span className="text-xs font-semibold">Nhấn để tải lên ảnh thẻ sinh viên</span>
-                <span className="text-[10px] text-slate-400 mt-1">PNG, JPG tối đa 10MB</span>
-                <input type="file" accept="image/*" onChange={handleFileChange} className="hidden" />
+                <span className="text-[10px] text-slate-400 mt-1">JPG, PNG, WEBP tối đa 5MB</span>
+                <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handleFileChange} className="hidden" />
               </label>
             )}
           </div>

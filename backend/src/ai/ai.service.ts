@@ -6,6 +6,8 @@ import { randomUUID } from 'node:crypto';
 import { GoogleGenAI, Type, Schema } from '@google/genai';
 import { Product } from '../products/product.entity.js';
 import { AiChatMessage } from './ai-chat-message.entity.js';
+import { Category } from '../meta/category.entity.js';
+import { Campus } from '../meta/campus.entity.js';
 
 export interface ExternalMarketSource {
   title: string;
@@ -45,11 +47,38 @@ const VIETNAMESE_STOPWORDS = new Set([
   'con', 'dùng', 'dung', 'tốt', 'tot', 'đẹp', 'dep', 'của', 'cua', 'và', 'va', 'có',
 ]);
 
+const DEFAULT_CATEGORIES = [
+  'Giáo trình/Sách',
+  'Đồ phòng trọ',
+  'Bàn ghế',
+  'Xe đạp',
+  'Đồ điện tử',
+  'Thời trang',
+];
+
+const DEFAULT_UNIVERSITIES = [
+  'ĐH CNTT&TT - ICTU',
+  'ĐH Kinh tế & QTKD - TUEBA',
+  'ĐH Sư phạm - TNUE',
+  'ĐH Khoa học - TNUS',
+  'ĐH Y Dược - TUMP',
+  'ĐH Nông Lâm - TUAF',
+  'ĐH Kỹ thuật Công nghiệp - TNUT',
+];
+
+const DEFAULT_AREAS = ['Quyết Thắng', 'Tân Thịnh', 'Quang Trung', 'Z115', 'Thịnh Đán'];
+
 @Injectable()
 export class AiService {
   private ai: GoogleGenAI;
   private defaultModel = 'gemini-3.5-flash-lite';
   private defaultGroqModel = 'llama-3.3-70b-versatile';
+  private metaCache: {
+    expiresAt: number;
+    categories: string[];
+    universities: string[];
+    areas: string[];
+  } | null = null;
 
   constructor(
     private configService: ConfigService,
@@ -57,9 +86,86 @@ export class AiService {
     private readonly productRepository: Repository<Product>,
     @InjectRepository(AiChatMessage)
     private readonly chatMessageRepository: Repository<AiChatMessage>,
+    @InjectRepository(Category)
+    private readonly categoryRepository: Repository<Category>,
+    @InjectRepository(Campus)
+    private readonly campusRepository: Repository<Campus>,
   ) {
     const apiKey = this.configService.get<string>('GEMINI_API_KEY');
     this.ai = new GoogleGenAI({ apiKey: apiKey || '' });
+  }
+
+  private async getActiveMeta(): Promise<{
+    categories: string[];
+    universities: string[];
+    areas: string[];
+  }> {
+    if (this.metaCache && this.metaCache.expiresAt > Date.now()) {
+      return {
+        categories: this.metaCache.categories,
+        universities: this.metaCache.universities,
+        areas: this.metaCache.areas,
+      };
+    }
+
+    try {
+      const [catRows, campusRows] = await Promise.all([
+        this.categoryRepository.find({
+          where: { isActive: true },
+          order: { createdAt: 'ASC' },
+          select: ['name'],
+        }),
+        this.campusRepository.find({
+          where: { isActive: true },
+          order: { createdAt: 'ASC' },
+          select: ['name', 'type'],
+        }),
+      ]);
+
+      const categories = catRows.map((c) => c.name?.trim()).filter(Boolean);
+      const universities = campusRows
+        .filter((c) => c.type === 'university')
+        .map((c) => c.name?.trim())
+        .filter(Boolean);
+      const areas = campusRows
+        .filter((c) => c.type === 'area')
+        .map((c) => c.name?.trim())
+        .filter(Boolean);
+
+      const resolved = {
+        categories: categories.length > 0 ? categories : DEFAULT_CATEGORIES,
+        universities: universities.length > 0 ? universities : DEFAULT_UNIVERSITIES,
+        areas: areas.length > 0 ? areas : DEFAULT_AREAS,
+      };
+      this.metaCache = { ...resolved, expiresAt: Date.now() + 60_000 };
+      return resolved;
+    } catch {
+      return {
+        categories: DEFAULT_CATEGORIES,
+        universities: DEFAULT_UNIVERSITIES,
+        areas: DEFAULT_AREAS,
+      };
+    }
+  }
+
+  private readonly geminiTimeoutMs = 15000;
+
+  private async withTimeout<T>(promise: Promise<T>, ms = this.geminiTimeoutMs, label = 'Gemini API'): Promise<T> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      return await Promise.race([
+        promise,
+        new Promise<T>((_, reject) => {
+          timer = setTimeout(() => {
+            reject(new Error(`${label} timed out after ${ms}ms`));
+          }, ms);
+        }),
+      ]);
+    } finally {
+      if (timer !== undefined) {
+        clearTimeout(timer);
+      }
+    }
   }
 
   private toPositivePrice(value: unknown): number | undefined {
@@ -333,14 +439,18 @@ export class AiService {
     if (apiKey && apiKey.trim()) {
       // 1. Gemini + Google Search Grounding
       try {
-        const response = await this.ai.models.generateContent({
-          model: modelName,
-          contents,
-          config: {
-            tools: [{ googleSearch: {} }],
-            systemInstruction: systemInstructionSearch,
-          },
-        });
+        const response = await this.withTimeout(
+          this.ai.models.generateContent({
+            model: modelName,
+            contents,
+            config: {
+              tools: [{ googleSearch: {} }],
+              systemInstruction: systemInstructionSearch,
+            },
+          }),
+          this.geminiTimeoutMs,
+          'Gemini pricing (search)',
+        );
         if (response?.text && response.text.trim()) {
           return {
             text: response.text,
@@ -356,13 +466,17 @@ export class AiService {
 
       // 2. Plain Gemini (without Search Grounding)
       try {
-        const response = await this.ai.models.generateContent({
-          model: modelName,
-          contents,
-          config: {
-            systemInstruction: systemInstructionPlain,
-          },
-        });
+        const response = await this.withTimeout(
+          this.ai.models.generateContent({
+            model: modelName,
+            contents,
+            config: {
+              systemInstruction: systemInstructionPlain,
+            },
+          }),
+          this.geminiTimeoutMs,
+          'Gemini pricing (plain)',
+        );
         if (response?.text && response.text.trim()) {
           return {
             text: response.text,
@@ -549,6 +663,9 @@ export class AiService {
     file?: Express.Multer.File,
     hint?: { title?: string; condition?: string; notes?: string; category?: string },
   ): Promise<any> {
+    const activeMeta = await this.getActiveMeta();
+    const categoryListText = activeMeta.categories.map((c) => `'${c}'`).join(', ');
+    const universityListText = activeMeta.universities.join(', ');
     let internalStats = await this.getComparableStats(hint?.category, hint?.title);
     const internalStatsPrompt = this.formatInternalStatsForPrompt(internalStats, hint?.category);
 
@@ -570,11 +687,11 @@ TUYỆT ĐỐI KHÔNG tự ý giảm giá vô lý chỉ vì là sàn sinh viên.
 - Cũ/trầy xước: còn 40–55%.
 Nếu người bán không chọn tình trạng, hãy tự đánh giá khách quan dựa trên ảnh & ghi chú, KHÔNG mặc định 90% cho mọi món.
 
-Đóng vai chuyên gia định giá và phân loại đồ cũ cho sinh viên tại cụm Đại học Thái Nguyên (ICTU, Sư phạm, Y Dược, Kinh tế, Nông Lâm, Kỹ thuật Công nghiệp...).
+Đóng vai chuyên gia định giá và phân loại đồ cũ cho sinh viên tại cụm Đại học Thái Nguyên (${universityListText}).
 Bạn PHẢI TRẢ VỀ DUY NHẤT MỘT KHỐI JSON HỢP LỆ (không kèm markdown code blocks hay text ngoài JSON) với cấu trúc sau:
 {
   "suggestedTitle": "Tiêu đề sản phẩm thu hút, rõ ràng cho sinh viên",
-  "category": "Phải khớp chính xác 1 trong 6 danh mục: 'Giáo trình/Sách', 'Đồ phòng trọ', 'Bàn ghế', 'Xe đạp', 'Đồ điện tử', 'Thời trang'",
+  "category": "Phải khớp chính xác 1 trong các danh mục sau: ${categoryListText}",
   "condition": "Tình trạng sản phẩm",
   "suggestedPrice": 0,
   "suggestedMin": 0,
@@ -827,13 +944,16 @@ Trả về DUY NHẤT một khối JSON hợp lệ (không markdown):
       throw new InternalServerErrorException('GEMINI_API_KEY chưa được cấu hình trong hệ thống');
     }
 
+    const activeMeta = await this.getActiveMeta();
+    const universityListText = activeMeta.universities.join(', ');
+
     const schema: Schema = {
       type: Type.OBJECT,
       properties: {
         isValidStudentCard: { type: Type.BOOLEAN, description: "True nếu đây là thẻ sinh viên/học sinh hợp lệ, rõ ràng; false nếu không phải hoặc ảnh mờ/không hợp lệ" },
         fullName: { type: Type.STRING, description: "Họ và tên sinh viên đọc được trên thẻ" },
         studentId: { type: Type.STRING, description: "Mã số sinh viên (MSSV) đọc được trên thẻ" },
-        university: { type: Type.STRING, description: "Tên trường đại học, chuẩn hóa theo các trường thuộc Đại học Thái Nguyên như ICTU (ĐH Công nghệ thông tin & Truyền thông), TNUE (ĐH Sư phạm), TNUT (ĐH Kỹ thuật Công nghiệp), TNUS (ĐH Khoa học), TUAF (ĐH Nông Lâm), TUMP (ĐH Y Dược), TUEBA (ĐH Kinh tế & Quản trị Kinh doanh), hoặc tên trường khác nếu ngoài TNU" },
+        university: { type: Type.STRING, description: `Tên trường đại học, chuẩn hóa theo các trường thuộc Đại học Thái Nguyên: ${universityListText}, hoặc tên trường khác nếu ngoài TNU` },
         reason: { type: Type.STRING, description: "Lý do ngắn gọn bằng tiếng Việt giải thích kết quả xác thực thẻ" },
       },
       required: ["isValidStudentCard", "fullName", "studentId", "university", "reason"],
@@ -849,18 +969,22 @@ Trả về DUY NHẤT một khối JSON hợp lệ (không markdown):
       });
     }
 
-    contents.push(`Hãy kiểm tra và xác thực xem bức ảnh này có phải là thẻ sinh viên hợp lệ hay không. Đọc thông tin Họ tên, Mã sinh viên, Trường đại học (đặc biệt chú ý các trường thuộc Đại học Thái Nguyên như ICTU, TNUE, TNUT, TNUS, TUAF, TUMP, TUEBA...). Trả về kết quả JSON chuẩn theo schema yêu cầu.`);
+    contents.push(`Hãy kiểm tra và xác thực xem bức ảnh này có phải là thẻ sinh viên hợp lệ hay không. Đọc thông tin Họ tên, Mã sinh viên, Trường đại học (đặc biệt chú ý các trường thuộc Đại học Thái Nguyên: ${universityListText}). Trả về kết quả JSON chuẩn theo schema yêu cầu.`);
 
     try {
-      const response = await this.ai.models.generateContent({
-        model: modelName,
-        contents: contents,
-        config: {
-          responseMimeType: 'application/json',
-          responseSchema: schema,
-          systemInstruction: "Bạn là chuyên gia xác thực thẻ sinh viên cho hệ thống sàn đồ cũ Đại học Thái Nguyên. Nhiệm vụ của bạn là kiểm tra xem ảnh gửi lên có phải thẻ sinh viên thật/hợp lệ không và trích xuất chính xác Họ tên, MSSV, Tên trường (chuẩn hóa mã trường TNU nếu thuộc ĐHTN).",
-        },
-      });
+      const response = await this.withTimeout(
+        this.ai.models.generateContent({
+          model: modelName,
+          contents: contents,
+          config: {
+            responseMimeType: 'application/json',
+            responseSchema: schema,
+            systemInstruction: "Bạn là chuyên gia xác thực thẻ sinh viên cho hệ thống sàn đồ cũ Đại học Thái Nguyên. Nhiệm vụ của bạn là kiểm tra xem ảnh gửi lên có phải thẻ sinh viên thật/hợp lệ không và trích xuất chính xác Họ tên, MSSV, Tên trường (chuẩn hóa mã trường TNU nếu thuộc ĐHTN).",
+          },
+        }),
+        this.geminiTimeoutMs,
+        'Gemini verifyStudentCard',
+      );
 
       const text = response.text;
       if (!text) {
@@ -914,10 +1038,11 @@ Trả về DUY NHẤT một khối JSON hợp lệ (không markdown):
 
     const modelName = this.configService.get<string>('GEMINI_MODEL') || this.defaultModel;
     const apiKey = this.configService.get<string>('GEMINI_API_KEY');
-
-    if (!apiKey) {
-      return { isSafe: true, status: 'approved', reason: null };
-    }
+    const failSafeResult = {
+      isSafe: false,
+      status: 'flagged' as const,
+      reason: 'Hệ thống AI tạm gián đoạn, chuyển Quản trị viên duyệt thủ công',
+    };
 
     const schema: Schema = {
       type: Type.OBJECT,
@@ -946,40 +1071,54 @@ Hãy đánh giá khách quan từng tin đăng dựa trên ĐÚNG 4 NHÓM TIÊU 
 
 Nếu isSafe = false, trường reason phải viết ngắn gọn bằng tiếng Việt, nêu rõ thuộc nhóm nào (1–4) và chi tiết dấu hiệu vi phạm.`;
 
-    try {
-      const prompt = `Kiểm duyệt tin đăng đồ cũ trên sàn sinh viên Thái Nguyên theo 4 nhóm quy chuẩn:
+    const prompt = `Kiểm duyệt tin đăng đồ cũ trên sàn sinh viên Thái Nguyên theo 4 nhóm quy chuẩn:
 - Tiêu đề: ${title}
 - Danh mục: ${category}
 - Giá niêm yết: ${Number(price).toLocaleString('vi-VN')} VNĐ
 - Mô tả: ${description || '(Không có mô tả)'}
 
-Trả về duy nhất kết quả JSON chuẩn theo schema.`;
+Trả về duy nhất kết quả JSON chuẩn dạng {"isSafe": true/false, "reason": "..."}.`;
 
-      const response = await this.ai.models.generateContent({
-        model: modelName,
-        contents: [prompt],
-        config: {
-          responseMimeType: 'application/json',
-          responseSchema: schema,
-          systemInstruction,
-        },
-      });
+    if (apiKey && apiKey.trim()) {
+      try {
+        const response = await this.withTimeout(
+          this.ai.models.generateContent({
+            model: modelName,
+            contents: [prompt],
+            config: {
+              responseMimeType: 'application/json',
+              responseSchema: schema,
+              systemInstruction,
+            },
+          }),
+          this.geminiTimeoutMs,
+          'Gemini moderateListing',
+        );
 
-      const text = response.text;
-      if (!text) {
-        return { isSafe: true, status: 'approved', reason: null };
+        const parsed = this.parseJsonSafely(response?.text);
+        if (parsed && typeof parsed.isSafe === 'boolean') {
+          return {
+            isSafe: parsed.isSafe,
+            status: parsed.isSafe ? 'approved' : 'flagged',
+            reason: parsed.isSafe ? null : (parsed.reason || 'Vi phạm quy định cộng đồng sinh viên TNU'),
+          };
+        }
+      } catch {
+        // Fallback sang Groq bên dưới
       }
-
-      const parsed = JSON.parse(text);
-      const isSafe = !!parsed.isSafe;
-      return {
-        isSafe,
-        status: isSafe ? 'approved' : 'flagged',
-        reason: isSafe ? null : (parsed.reason || 'Vi phạm quy định cộng đồng sinh viên TNU'),
-      };
-    } catch (err: any) {
-      return { isSafe: true, status: 'approved', reason: null };
     }
+
+    const groqRes = await this.callGroqFallback(systemInstruction, prompt);
+    const groqParsed = this.parseJsonSafely(groqRes?.text);
+    if (groqParsed && typeof groqParsed.isSafe === 'boolean') {
+      return {
+        isSafe: groqParsed.isSafe,
+        status: groqParsed.isSafe ? 'approved' : 'flagged',
+        reason: groqParsed.isSafe ? null : (groqParsed.reason || 'Vi phạm quy định cộng đồng sinh viên TNU'),
+      };
+    }
+
+    return failSafeResult;
   }
 
   // ==================== AI CHATBOT (FUNCTION CALLING + HISTORY) ====================
@@ -1019,7 +1158,8 @@ Trả về duy nhất kết quả JSON chuẩn theo schema.`;
       .createQueryBuilder('product')
       .leftJoinAndSelect('product.user', 'user')
       .where('product.moderationStatus = :modStatus', { modStatus: 'approved' })
-      .andWhere('product.status != :soldStatus', { soldStatus: 'Đã bán' });
+      .andWhere('product.status != :soldStatus', { soldStatus: 'Đã bán' })
+      .andWhere('(user.id IS NULL OR user.isBanned = false)');
 
     if (params.category?.trim()) {
       qb.andWhere('LOWER(product.category) LIKE LOWER(:cat)', {
@@ -1065,7 +1205,10 @@ Trả về duy nhất kết quả JSON chuẩn theo schema.`;
     return await qb.getMany();
   }
 
-  private extractHeuristicSearchParams(message: string): {
+  private extractHeuristicSearchParams(
+    message: string,
+    meta?: { categories: string[]; universities: string[]; areas: string[] },
+  ): {
     query?: string;
     category?: string;
     campus?: string;
@@ -1096,8 +1239,18 @@ Trả về duy nhất kết quả JSON chuẩn theo schema.`;
         break;
       }
     }
+    if (!params.campus && meta?.universities?.length) {
+      for (const uni of meta.universities) {
+        const uniLower = uni.toLowerCase();
+        const codePart = uni.split('-').pop()?.trim().toLowerCase();
+        if (lower.includes(uniLower) || (codePart && codePart.length >= 2 && lower.includes(codePart))) {
+          params.campus = uni;
+          break;
+        }
+      }
+    }
 
-    const areaChecks = ['quyết thắng', 'tân thịnh', 'quang trung', 'z115', 'thịnh đán'];
+    const areaChecks = (meta?.areas?.length ? meta.areas : DEFAULT_AREAS).map((a) => a.toLowerCase());
     for (const area of areaChecks) {
       if (lower.includes(area)) {
         params.location = area;
@@ -1105,18 +1258,29 @@ Trả về duy nhất kết quả JSON chuẩn theo schema.`;
       }
     }
 
-    const catChecks: [string[], string][] = [
-      [['giáo trình', 'sách', 'tài liệu', 'đề cương'], 'Giáo trình/Sách'],
-      [['phòng trọ', 'quạt', 'nồi cơm', 'bếp', 'ấm siêu tốc', 'tủ lạnh', 'tủ vải', 'giá phơi'], 'Đồ phòng trọ'],
-      [['bàn', 'ghế', 'kệ sách', 'tủ'], 'Bàn ghế'],
-      [['xe đạp'], 'Xe đạp'],
-      [['laptop', 'máy tính', 'tai nghe', 'chuột', 'bàn phím', 'điện thoại', 'màn hình', 'điện tử', 'casio', 'loa'], 'Đồ điện tử'],
-      [['áo', 'quần', 'giày', 'balo', 'túi', 'thời trang', 'mũ'], 'Thời trang'],
-    ];
-    for (const [terms, cat] of catChecks) {
-      if (terms.some((t) => lower.includes(t))) {
-        params.category = cat;
-        break;
+    if (meta?.categories?.length) {
+      for (const cat of meta.categories) {
+        if (lower.includes(cat.toLowerCase())) {
+          params.category = cat;
+          break;
+        }
+      }
+    }
+
+    if (!params.category) {
+      const catChecks: [string[], string][] = [
+        [['giáo trình', 'sách', 'tài liệu', 'đề cương'], 'Giáo trình/Sách'],
+        [['phòng trọ', 'quạt', 'nồi cơm', 'bếp', 'ấm siêu tốc', 'tủ lạnh', 'tủ vải', 'giá phơi'], 'Đồ phòng trọ'],
+        [['bàn', 'ghế', 'kệ sách', 'tủ'], 'Bàn ghế'],
+        [['xe đạp'], 'Xe đạp'],
+        [['laptop', 'máy tính', 'tai nghe', 'chuột', 'bàn phím', 'điện thoại', 'màn hình', 'điện tử', 'casio', 'loa'], 'Đồ điện tử'],
+        [['áo', 'quần', 'giày', 'balo', 'túi', 'thời trang', 'mũ'], 'Thời trang'],
+      ];
+      for (const [terms, cat] of catChecks) {
+        if (terms.some((t) => lower.includes(t))) {
+          params.category = cat;
+          break;
+        }
       }
     }
 
@@ -1175,6 +1339,7 @@ Trả về duy nhất kết quả JSON chuẩn theo schema.`;
         relations: ['user'],
       });
       for (const p of found) {
+        if (p.user?.isBanned === true) continue;
         productMap.set(p.id, this.formatProductForChat(p));
       }
     } catch {
@@ -1231,7 +1396,7 @@ Trả về duy nhất kết quả JSON chuẩn theo schema.`;
         ? input.sessionId.trim().slice(0, 128)
         : userId
           ? `user_${userId}`
-          : `guest_${randomUUID()}`;
+          : randomUUID();
 
     const historyRows = await this.chatMessageRepository.find({
       where: userId ? { userId } : { sessionId, userId: IsNull() },
@@ -1250,7 +1415,12 @@ Trả về duy nhất kết quả JSON chuẩn theo schema.`;
     });
     await this.chatMessageRepository.save(userEntity);
 
-    const systemInstruction = `Bạn là Trợ lý AI của sàn Chợ Đồ Cũ TNU (dành cho sinh viên cụm Đại học Thái Nguyên: ICTU, TUEBA, TNUE, TNUS, TUMP, TUAF, TNUT và các khu vực trọ Quyết Thắng, Tân Thịnh, Quang Trung, Z115, Thịnh Đán).
+    const activeMeta = await this.getActiveMeta();
+    const categoriesText = activeMeta.categories.join(', ');
+    const universitiesText = activeMeta.universities.join(', ');
+    const areasText = activeMeta.areas.join(', ');
+
+    const systemInstruction = `Bạn là Trợ lý AI của sàn Chợ Đồ Cũ TNU (dành cho sinh viên cụm Đại học Thái Nguyên: ${universitiesText} và các khu vực trọ ${areasText}).
 Nhiệm vụ của bạn:
 - Hỗ trợ sinh viên tìm kiếm đồ cũ thật đang có trên sàn thông qua công cụ search_products (chỉ giới thiệu sản phẩm có thật từ kết quả tra cứu, TUYỆT ĐỐI không bịa tên/giá/liên hệ sản phẩm).
 - Tư vấn mẹo kiểm tra đồ cũ, thương lượng giá và hẹn gặp giao dịch an toàn tại nơi công cộng (cổng trường, KTX, quán nước đông người, không chuyển khoản trước khi nhận hàng).
@@ -1277,10 +1447,10 @@ Nhiệm vụ của bạn:
               query: { type: Type.STRING, description: 'Từ khóa tên sản phẩm (ví dụ: quạt, giáo trình java, bàn học, xe đạp)' },
               category: {
                 type: Type.STRING,
-                description: 'Một trong 6 danh mục: Giáo trình/Sách, Đồ phòng trọ, Bàn ghế, Xe đạp, Đồ điện tử, Thời trang',
+                description: `Một trong các danh mục: ${categoriesText}`,
               },
-              campus: { type: Type.STRING, description: 'Mã trường TNU: ICTU, TUEBA, TNUE, TNUS, TUMP, TUAF, TNUT' },
-              location: { type: Type.STRING, description: 'Khu vực trọ: Quyết Thắng, Tân Thịnh, Quang Trung, Z115, Thịnh Đán' },
+              campus: { type: Type.STRING, description: `Trường/mã trường TNU: ${universitiesText}` },
+              location: { type: Type.STRING, description: `Khu vực trọ: ${areasText}` },
               maxPrice: { type: Type.NUMBER, description: 'Giá tối đa (VNĐ)' },
               minPrice: { type: Type.NUMBER, description: 'Giá tối thiểu (VNĐ)' },
               limit: { type: Type.NUMBER, description: 'Số lượng kết quả tối đa (1-6)' },
@@ -1298,14 +1468,18 @@ Nhiệm vụ của bạn:
           { role: 'user', parts: [{ text: input.message }] },
         ];
 
-        const firstRes: any = await this.ai.models.generateContent({
-          model: modelName,
-          contents,
-          config: {
-            systemInstruction,
-            tools: [{ functionDeclarations: [searchProductsTool] }],
-          },
-        });
+        const firstRes: any = await this.withTimeout(
+          this.ai.models.generateContent({
+            model: modelName,
+            contents,
+            config: {
+              systemInstruction,
+              tools: [{ functionDeclarations: [searchProductsTool] }],
+            },
+          }),
+          this.geminiTimeoutMs,
+          'Gemini chat (first)',
+        );
 
         const functionCalls = firstRes?.functionCalls;
         if (Array.isArray(functionCalls) && functionCalls.length > 0) {
@@ -1351,11 +1525,15 @@ Nhiệm vụ của bạn:
             },
           ];
 
-          const secondRes: any = await this.ai.models.generateContent({
-            model: modelName,
-            contents: followUpContents,
-            config: { systemInstruction },
-          });
+          const secondRes: any = await this.withTimeout(
+            this.ai.models.generateContent({
+              model: modelName,
+              contents: followUpContents,
+              config: { systemInstruction },
+            }),
+            this.geminiTimeoutMs,
+            'Gemini chat (follow-up)',
+          );
 
           if (secondRes?.text && secondRes.text.trim()) {
             replyText = secondRes.text.trim();
@@ -1375,7 +1553,7 @@ Nhiệm vụ của bạn:
 
     // 2. Fallback to Groq (with heuristic DB search context)
     if (!replyText) {
-      const heuristicParams = this.extractHeuristicSearchParams(input.message);
+      const heuristicParams = this.extractHeuristicSearchParams(input.message, activeMeta);
       const wantsSearch =
         Boolean(
           heuristicParams.category ||

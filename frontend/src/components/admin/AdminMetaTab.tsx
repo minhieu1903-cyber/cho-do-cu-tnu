@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { API_URL } from '../../config';
 import type { CampusItem, CampusType, CategoryItem } from '../../types';
+import { ConfirmActionModal } from '../ConfirmActionModal';
 
 interface AdminMetaTabProps {
   refreshKey: number;
@@ -31,6 +32,11 @@ export const AdminMetaTab: React.FC<AdminMetaTabProps> = ({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [confirmState, setConfirmState] = useState<{
+    title: string;
+    message: string;
+    onConfirm: () => Promise<void>;
+  } | null>(null);
 
   // Category create form
   const [newCatName, setNewCatName] = useState('');
@@ -166,22 +172,28 @@ export const AdminMetaTab: React.FC<AdminMetaTabProps> = ({
     }
   };
 
-  const handleDeleteCategory = async (cat: CategoryItem) => {
-    if (!window.confirm(`Bạn có chắc muốn xóa danh mục "${cat.name}"?`)) return;
-    try {
-      setBusyId(cat.id);
-      const res = await fetch(`${API_URL}/api/admin/categories/${cat.id}`, {
-        method: 'DELETE',
-        headers: { Authorization: `Bearer ${getToken()}` },
-      });
-      if (!res.ok) throw new Error('Không thể xóa danh mục');
-      await fetchAllMeta();
-      notifyParent();
-    } catch (err: any) {
-      alert(err?.message || 'Lỗi xóa danh mục');
-    } finally {
-      setBusyId(null);
-    }
+  const handleDeleteCategory = (cat: CategoryItem) => {
+    setConfirmState({
+      title: 'Xác nhận xóa danh mục',
+      message: `Bạn có chắc muốn xóa danh mục "${cat.name}"? Hành động này không thể hoàn tác.`,
+      onConfirm: async () => {
+        try {
+          setBusyId(cat.id);
+          const res = await fetch(`${API_URL}/api/admin/categories/${cat.id}`, {
+            method: 'DELETE',
+            headers: { Authorization: `Bearer ${getToken()}` },
+          });
+          if (!res.ok) throw new Error('Không thể xóa danh mục');
+          setConfirmState(null);
+          await fetchAllMeta();
+          notifyParent();
+        } catch (err: any) {
+          alert(err?.message || 'Lỗi xóa danh mục');
+        } finally {
+          setBusyId(null);
+        }
+      },
+    });
   };
 
   // ==================== CAMPUS HANDLERS ====================
@@ -270,22 +282,28 @@ export const AdminMetaTab: React.FC<AdminMetaTabProps> = ({
     }
   };
 
-  const handleDeleteCampus = async (campus: CampusItem) => {
-    if (!window.confirm(`Bạn có chắc muốn xóa "${campus.name}"?`)) return;
-    try {
-      setBusyId(campus.id);
-      const res = await fetch(`${API_URL}/api/admin/campuses/${campus.id}`, {
-        method: 'DELETE',
-        headers: { Authorization: `Bearer ${getToken()}` },
-      });
-      if (!res.ok) throw new Error('Không thể xóa trường/khu vực');
-      await fetchAllMeta();
-      notifyParent();
-    } catch (err: any) {
-      alert(err?.message || 'Lỗi xóa trường/khu vực');
-    } finally {
-      setBusyId(null);
-    }
+  const handleDeleteCampus = (campus: CampusItem) => {
+    setConfirmState({
+      title: 'Xác nhận xóa địa điểm',
+      message: `Bạn có chắc muốn xóa "${campus.name}"? Hành động này không thể hoàn tác.`,
+      onConfirm: async () => {
+        try {
+          setBusyId(campus.id);
+          const res = await fetch(`${API_URL}/api/admin/campuses/${campus.id}`, {
+            method: 'DELETE',
+            headers: { Authorization: `Bearer ${getToken()}` },
+          });
+          if (!res.ok) throw new Error('Không thể xóa trường/khu vực');
+          setConfirmState(null);
+          await fetchAllMeta();
+          notifyParent();
+        } catch (err: any) {
+          alert(err?.message || 'Lỗi xóa trường/khu vực');
+        } finally {
+          setBusyId(null);
+        }
+      },
+    });
   };
 
   return (
@@ -671,6 +689,19 @@ export const AdminMetaTab: React.FC<AdminMetaTabProps> = ({
           </div>
         </div>
       )}
+
+      <ConfirmActionModal
+        isOpen={Boolean(confirmState)}
+        title={confirmState?.title || ''}
+        message={confirmState?.message || ''}
+        confirmLabel="Xóa"
+        tone="danger"
+        loading={Boolean(busyId)}
+        onCancel={() => setConfirmState(null)}
+        onConfirm={() => {
+          confirmState?.onConfirm();
+        }}
+      />
     </div>
   );
 };

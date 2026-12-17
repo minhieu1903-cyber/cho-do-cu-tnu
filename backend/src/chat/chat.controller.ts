@@ -9,10 +9,13 @@ import {
   UseInterceptors,
   UploadedFile,
   BadRequestException,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ChatService } from './chat.service.js';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
+import { StudentOnlyGuard } from '../auth/student-only.guard.js';
+import { CreateConversationDto, SendMessageDto } from './dto/chat.dto.js';
 
 @Controller('chat')
 @UseGuards(JwtAuthGuard)
@@ -20,8 +23,9 @@ export class ChatController {
   constructor(private readonly chatService: ChatService) {}
 
   @Post('conversations')
-  async createConversation(@Req() req: any, @Body() body: { productId: string }) {
-    return this.chatService.createOrGetConversation(req.user.id, body?.productId);
+  @UseGuards(StudentOnlyGuard)
+  async createConversation(@Req() req: any, @Body() body: CreateConversationDto) {
+    return this.chatService.createOrGetConversation(req.user.id, body.productId);
   }
 
   @Get('conversations')
@@ -30,7 +34,7 @@ export class ChatController {
   }
 
   @Get('conversations/:id/messages')
-  async getMessages(@Param('id') id: string, @Req() req: any) {
+  async getMessages(@Param('id', new ParseUUIDPipe()) id: string, @Req() req: any) {
     return this.chatService.getMessages(id, req.user.id);
   }
 
@@ -52,9 +56,9 @@ export class ChatController {
     }),
   )
   async sendMessage(
-    @Param('id') id: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
     @Req() req: any,
-    @Body() body: { content?: string },
+    @Body() body: SendMessageDto,
     @UploadedFile() file?: Express.Multer.File,
   ) {
     return this.chatService.sendMessage(id, req.user.id, body?.content, file);

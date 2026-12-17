@@ -1,5 +1,6 @@
-import { Controller, Get, Post, Param, Req, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Param, Req, UseGuards, ParseUUIDPipe } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
+import { StudentOnlyGuard } from '../auth/student-only.guard.js';
 import { FavoritesService } from './favorites.service.js';
 
 @Controller('favorites')
@@ -13,8 +14,9 @@ export class FavoritesController {
   }
 
   @Post(':productId/toggle')
+  @UseGuards(StudentOnlyGuard)
   async toggleFavorite(
-    @Param('productId') productId: string,
+    @Param('productId', new ParseUUIDPipe()) productId: string,
     @Req() req: any,
   ) {
     return this.favoritesService.toggleFavorite(req.user.id, productId);

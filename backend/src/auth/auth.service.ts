@@ -1,7 +1,10 @@
 import {
   Injectable,
+  Inject,
+  forwardRef,
   BadRequestException,
   UnauthorizedException,
+  ForbiddenException,
   NotFoundException,
   OnModuleInit,
 } from '@nestjs/common';
@@ -14,6 +17,7 @@ import { StudentVerification, VerificationStatus } from './student-verification.
 import { Review } from '../reviews/review.entity.js';
 import { SupabaseService } from '../supabase/supabase.service.js';
 import { AiService } from '../ai/ai.service.js';
+import { ChatGateway } from '../chat/chat.gateway.js';
 import { maskPhone } from '../common/phone.util.js';
 
 @Injectable()
@@ -28,6 +32,8 @@ export class AuthService implements OnModuleInit {
     private jwtService: JwtService,
     private supabaseService: SupabaseService,
     private aiService: AiService,
+    @Inject(forwardRef(() => ChatGateway))
+    private chatGateway: ChatGateway,
   ) {}
 
   async onModuleInit() {
@@ -131,6 +137,10 @@ export class AuthService implements OnModuleInit {
       throw new UnauthorizedException('Email hoặc mật khẩu không chính xác');
     }
 
+    if (user.isBanned) {
+      throw new ForbiddenException('Tài khoản đã bị khóa do vi phạm quy chế');
+    }
+
     const payload = { sub: user.id, email: user.email, role: user.role };
     const accessToken = this.jwtService.sign(payload);
 
@@ -168,10 +178,11 @@ export class AuthService implements OnModuleInit {
     const avgRating = totalReviews > 0 ? Number(Number(rawStats?.avg || 0).toFixed(1)) : 0;
 
     const { passwordHash, ...result } = user;
-    const verificationStatus = await this.getUserVerificationStatus(user);
+    const verificationInfo = await this.getUserVerificationInfo(user);
     return {
       ...result,
-      verificationStatus,
+      verificationStatus: verificationInfo.status,
+      verificationNote: verificationInfo.note,
       sellerRating: {
         avgRating,
         totalReviews,
@@ -206,12 +217,20 @@ export class AuthService implements OnModuleInit {
     if (dto.university !== undefined) user.university = dto.university;
     if (dto.area !== undefined) user.area = dto.area;
 
+    const oldAvatarUrl = user.avatarUrl;
     if (avatarFile) {
       const avatarUrl = await this.supabaseService.uploadAvatar(userId, avatarFile);
       user.avatarUrl = avatarUrl;
     }
 
     await this.userRepository.save(user);
+
+    if (avatarFile && oldAvatarUrl && oldAvatarUrl !== user.avatarUrl) {
+      await this.supabaseService.deleteFilesByRefs(
+        [oldAvatarUrl],
+        this.supabaseService.getDefaultProductBucket(),
+      );
+    }
 
     const { passwordHash, ...result } = user;
     const verificationStatus = await this.getUserVerificationStatus(user);
@@ -231,6 +250,14 @@ export class AuthService implements OnModuleInit {
       throw new UnauthorizedException('Không tìm thấy người dùng');
     }
 
+    if (user.isVerified === true) {
+      throw new BadRequestException('Tài khoản của bạn đã được xác thực thẻ sinh viên rồi');
+    }
+
+    const oldPendingVerifications = await this.verificationRepository.find({
+      where: { userId: user.id, status: 'pending' },
+    });
+
     const studentCardPath = await this.supabaseService.uploadStudentCard(file);
 
     let aiResult: any;
@@ -248,7 +275,6 @@ export class AuthService implements OnModuleInit {
       };
     }
 
-    user.studentCardPath = studentCardPath;
     let verificationStatus: VerificationStatus = 'pending';
 
     if (aiResult.isValidStudentCard) {
@@ -257,6 +283,10 @@ export class AuthService implements OnModuleInit {
           where: { studentId: aiResult.studentId },
         });
         if (existingUser && existingUser.id !== userId) {
+          await this.supabaseService.deleteFilesByRefs(
+            [studentCardPath],
+            this.supabaseService.getStudentCardsBucket(),
+          );
           throw new BadRequestException('Mã số sinh viên này đã được xác thực cho một tài khoản khác');
         }
       }
@@ -268,7 +298,12 @@ export class AuthService implements OnModuleInit {
       if (aiResult.fullName && !user.fullName) user.fullName = aiResult.fullName;
     }
 
+    user.studentCardPath = studentCardPath;
     await this.userRepository.save(user);
+
+    if (oldPendingVerifications.length > 0) {
+      await this.verificationRepository.remove(oldPendingVerifications);
+    }
 
     const verification = this.verificationRepository.create({
       userId: user.id,
@@ -284,6 +319,17 @@ export class AuthService implements OnModuleInit {
     });
     const savedVerification = await this.verificationRepository.save(verification);
 
+    const oldPathsToDelete = oldPendingVerifications
+      .map((v) => v.cardImagePath)
+      .filter((p) => p && p !== studentCardPath);
+
+    if (oldPathsToDelete.length > 0) {
+      await this.supabaseService.deleteFilesByRefs(
+        oldPathsToDelete,
+        this.supabaseService.getStudentCardsBucket(),
+      );
+    }
+
     const { passwordHash, ...userResult } = user;
     return {
       verified: !!aiResult.isValidStudentCard,
@@ -296,19 +342,26 @@ export class AuthService implements OnModuleInit {
     };
   }
 
-  private async getUserVerificationStatus(user: User): Promise<'approved' | 'pending' | 'rejected' | 'none'> {
-    if (user.isVerified) {
-      return 'approved';
-    }
+  private async getUserVerificationInfo(
+    user: User,
+  ): Promise<{ status: 'approved' | 'pending' | 'rejected' | 'none'; note: string | null }> {
     const latest = await this.verificationRepository.findOne({
       where: { userId: user.id },
       order: { createdAt: 'DESC' },
-      select: ['id', 'status'],
+      select: ['id', 'status', 'adminNote'],
     });
-    if (latest?.status) {
-      return latest.status;
+    if (user.isVerified) {
+      return { status: 'approved', note: latest?.adminNote ?? null };
     }
-    return user.studentCardPath ? 'pending' : 'none';
+    if (latest?.status) {
+      return { status: latest.status, note: latest.adminNote ?? null };
+    }
+    return { status: user.studentCardPath ? 'pending' : 'none', note: null };
+  }
+
+  private async getUserVerificationStatus(user: User): Promise<'approved' | 'pending' | 'rejected' | 'none'> {
+    const info = await this.getUserVerificationInfo(user);
+    return info.status;
   }
 
   private sanitizeUser(user?: User | null) {
@@ -439,15 +492,23 @@ export class AuthService implements OnModuleInit {
         const otherApprovedCount = await this.verificationRepository.count({
           where: { userId: user.id, status: 'approved' },
         });
-        // Nếu chỉ có duy nhất bản ghi hiện tại đang approved thì tắt isVerified
+        // Nếu chỉ có duy nhất bản ghi hiện tại đang approved thì tắt isVerified và giải phóng MSSV
         if (otherApprovedCount <= 1) {
           user.isVerified = false;
+          user.studentId = null;
           await this.userRepository.save(user);
         }
       }
     }
 
     const saved = await this.verificationRepository.save(verification);
+
+    this.chatGateway.emitModerationUpdated(user.id, {
+      type: 'verification_reviewed',
+      verificationId: saved.id,
+      status: saved.status,
+      adminNote: saved.adminNote,
+    });
     const cardImageUrl = await this.supabaseService.getStudentCardSignedUrl(saved.cardImagePath);
 
     return {
@@ -502,6 +563,10 @@ export class AuthService implements OnModuleInit {
     targetUser.banReason = isBanned ? (banReason || 'Vi phạm quy định sàn sinh viên TNU') : null;
 
     await this.userRepository.save(targetUser);
+
+    if (isBanned) {
+      this.chatGateway.disconnectUser(targetIdStr);
+    }
 
     return this.sanitizeUserForAdmin(targetUser);
   }

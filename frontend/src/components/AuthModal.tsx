@@ -1,7 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { X, User, Lock, Mail, Phone, MapPin, Building, Sparkles, AlertCircle, Loader2, ShieldCheck } from 'lucide-react';
 import { API_URL } from '../config';
-import { TNU_CAMPUSES } from '../constants/tnu';
+import { DEFAULT_META_CAMPUSES } from '../constants/tnu';
+import type { CampusItem } from '../types';
+import { compressImage } from '../utils/imageCompress';
+
+const MAX_STUDENT_CARD_BYTES = 5 * 1024 * 1024;
+const ALLOWED_CARD_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -9,6 +14,7 @@ interface AuthModalProps {
   onSuccess: (user: any, token: string) => void;
   initialTab?: 'login' | 'register';
   user?: any | null;
+  campuses?: CampusItem[];
 }
 
 export const AuthModal: React.FC<AuthModalProps> = ({
@@ -17,7 +23,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   onSuccess,
   initialTab = 'login',
   user,
+  campuses = DEFAULT_META_CAMPUSES,
 }) => {
+  const universityOptions = campuses
+    .filter((c) => c.type === 'university' && c.isActive !== false)
+    .map((c) => c.name);
+  const resolvedUniversities =
+    universityOptions.length > 0
+      ? universityOptions
+      : DEFAULT_META_CAMPUSES.filter((c) => c.type === 'university').map((c) => c.name);
+  const defaultUniversity = resolvedUniversities[0] || '';
   const [activeTab, setActiveTab] = useState<'login' | 'register'>(initialTab);
 
   // Login state
@@ -31,7 +46,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [regPassword, setRegPassword] = useState('');
   const [regFullName, setRegFullName] = useState('');
   const [regPhone, setRegPhone] = useState('');
-  const [regUniversity, setRegUniversity] = useState(TNU_CAMPUSES[0].label);
+  const [regUniversity, setRegUniversity] = useState(defaultUniversity);
   const [regArea, setRegArea] = useState('Khu trọ Z115, Tân Thịnh');
   const [regStudentId, setRegStudentId] = useState('');
   const [regFile, setRegFile] = useState<File | null>(null);
@@ -47,7 +62,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     setRegPassword('');
     setRegFullName('');
     setRegPhone('');
-    setRegUniversity(TNU_CAMPUSES[0].label);
+    setRegUniversity(defaultUniversity);
     setRegArea('Khu trọ Z115, Tân Thịnh');
     setRegStudentId('');
     setRegFile(null);
@@ -323,9 +338,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 onChange={(e) => setRegUniversity(e.target.value)}
                 className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:border-emerald-500 focus:outline-none"
               >
-                {TNU_CAMPUSES.map((c) => (
-                  <option key={c.code} value={c.label}>
-                    {c.label}
+                {regUniversity && !resolvedUniversities.includes(regUniversity) && (
+                  <option value={regUniversity}>{regUniversity}</option>
+                )}
+                {resolvedUniversities.map((name) => (
+                  <option key={name} value={name}>
+                    {name}
                   </option>
                 ))}
               </select>
@@ -352,14 +370,37 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               </label>
               <input
                 type="file"
-                accept="image/*"
-                onChange={(e) => {
-                  if (e.target.files && e.target.files[0]) {
-                    setRegFile(e.target.files[0]);
+                accept="image/jpeg,image/png,image/webp"
+                onChange={async (e) => {
+                  const selected = e.target.files?.[0];
+                  if (!selected) return;
+                  setRegError(null);
+                  if (!ALLOWED_CARD_TYPES.includes(selected.type)) {
+                    setRegError('Chỉ chấp nhận định dạng ảnh JPG, PNG hoặc WEBP.');
+                    setRegFile(null);
+                    e.target.value = '';
+                    return;
+                  }
+                  try {
+                    const compressed = await compressImage(selected, 1280, 0.82);
+                    if (compressed.size > MAX_STUDENT_CARD_BYTES) {
+                      setRegError('Ảnh thẻ sinh viên vượt quá giới hạn tối đa 5MB.');
+                      setRegFile(null);
+                      e.target.value = '';
+                      return;
+                    }
+                    setRegFile(compressed);
+                  } catch {
+                    setRegError('Không thể xử lý tệp ảnh vừa chọn.');
+                    setRegFile(null);
+                    e.target.value = '';
                   }
                 }}
                 className="w-full text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-emerald-600 file:text-white hover:file:bg-emerald-700 cursor-pointer"
               />
+              <p className="text-[10px] text-emerald-800/80">
+                Định dạng JPG, PNG, WEBP — tối đa 5MB
+              </p>
             </div>
 
             {regError && (

@@ -8,6 +8,7 @@ interface ProductCardProps {
   isFavorite: boolean;
   onToggleFavorite: (product: Product, e: React.MouseEvent) => void;
   onSelect: (product: Product) => void;
+  user?: any | null;
 }
 
 export const ProductCard: React.FC<ProductCardProps> = ({
@@ -15,9 +16,13 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   isFavorite,
   onToggleFavorite,
   onSelect,
+  user,
 }) => {
   const isSold = product.status === 'Đã bán';
   const isReserved = product.status === 'Đã giữ chỗ';
+  const isAdmin = user?.role === 'admin';
+  const isOwner = Boolean(user?.id && product.userId && String(user.id) === String(product.userId));
+  const showFavoriteButton = !isAdmin && !isOwner;
 
   const formatPrice = (price: number) => {
     return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(price);
@@ -61,18 +66,20 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         )}
 
         {/* Favorite Button */}
-        <button
-          onClick={(e) => onToggleFavorite(product, e)}
-          className={`absolute top-1.5 right-1.5 sm:top-2.5 sm:right-2.5 p-1.5 sm:p-2 rounded-full backdrop-blur-xs transition-colors ${
-            isFavorite
-              ? 'bg-rose-500 text-white shadow-xs'
-              : 'bg-white/85 text-slate-600 hover:bg-white hover:text-rose-500'
-          }`}
-          title={isFavorite ? 'Bỏ yêu thích' : 'Lưu yêu thích'}
-          aria-label={isFavorite ? 'Bỏ yêu thích' : 'Lưu yêu thích'}
-        >
-          <Heart className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${isFavorite ? 'fill-current' : ''}`} strokeWidth={1.75} />
-        </button>
+        {showFavoriteButton && (
+          <button
+            onClick={(e) => onToggleFavorite(product, e)}
+            className={`absolute top-1.5 right-1.5 sm:top-2.5 sm:right-2.5 p-1.5 sm:p-2 rounded-full backdrop-blur-xs transition-colors ${
+              isFavorite
+                ? 'bg-rose-500 text-white shadow-xs'
+                : 'bg-white/85 text-slate-600 hover:bg-white hover:text-rose-500'
+            }`}
+            title={isFavorite ? 'Bỏ yêu thích' : 'Lưu yêu thích'}
+            aria-label={isFavorite ? 'Bỏ yêu thích' : 'Lưu yêu thích'}
+          >
+            <Heart className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${isFavorite ? 'fill-current' : ''}`} strokeWidth={1.75} />
+          </button>
+        )}
       </div>
 
       {/* Content */}

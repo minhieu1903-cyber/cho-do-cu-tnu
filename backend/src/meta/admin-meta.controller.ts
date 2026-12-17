@@ -8,6 +8,7 @@ import {
   Param,
   Query,
   UseGuards,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import { AdminGuard } from '../auth/admin.guard.js';
@@ -27,7 +28,7 @@ export class AdminMetaController {
   }
 
   @Get('categories/:id')
-  async getCategoryById(@Param('id') id: string) {
+  async getCategoryById(@Param('id', new ParseUUIDPipe()) id: string) {
     return this.metaService.getCategoryById(id);
   }
 
@@ -46,7 +47,7 @@ export class AdminMetaController {
 
   @Patch('categories/:id')
   async updateCategory(
-    @Param('id') id: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
     @Body()
     body: {
       name?: string;
@@ -59,7 +60,7 @@ export class AdminMetaController {
   }
 
   @Delete('categories/:id')
-  async deleteCategory(@Param('id') id: string) {
+  async deleteCategory(@Param('id', new ParseUUIDPipe()) id: string) {
     return this.metaService.deleteCategory(id);
   }
 
@@ -71,7 +72,7 @@ export class AdminMetaController {
   }
 
   @Get('campuses/:id')
-  async getCampusById(@Param('id') id: string) {
+  async getCampusById(@Param('id', new ParseUUIDPipe()) id: string) {
     return this.metaService.getCampusById(id);
   }
 
@@ -90,7 +91,7 @@ export class AdminMetaController {
 
   @Patch('campuses/:id')
   async updateCampus(
-    @Param('id') id: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
     @Body()
     body: {
       name?: string;
@@ -103,7 +104,7 @@ export class AdminMetaController {
   }
 
   @Delete('campuses/:id')
-  async deleteCampus(@Param('id') id: string) {
+  async deleteCampus(@Param('id', new ParseUUIDPipe()) id: string) {
     return this.metaService.deleteCampus(id);
   }
 

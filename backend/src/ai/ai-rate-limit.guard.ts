@@ -69,19 +69,7 @@ export class AiRateLimitGuard implements CanActivate {
       return `user:${String(userId)}`;
     }
 
-    const forwardedFor = request?.headers?.['x-forwarded-for'];
-    let ip: string | undefined;
-
-    if (typeof forwardedFor === 'string' && forwardedFor.trim().length > 0) {
-      ip = forwardedFor.split(',')[0].trim();
-    } else if (Array.isArray(forwardedFor) && forwardedFor.length > 0) {
-      ip = String(forwardedFor[0]).split(',')[0].trim();
-    }
-
-    if (!ip) {
-      ip = request?.ip || request?.socket?.remoteAddress || 'unknown';
-    }
-
+    const ip = request?.ip || request?.socket?.remoteAddress || 'unknown';
     return `ip:${ip}`;
   }
 }

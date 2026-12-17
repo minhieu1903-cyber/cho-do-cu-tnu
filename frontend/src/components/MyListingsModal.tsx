@@ -16,6 +16,7 @@ interface MyListingsModalProps {
   onRefreshProducts?: () => void;
   categories?: CategoryItem[];
   campuses?: CampusItem[];
+  refreshKey?: number;
 }
 
 export const MyListingsModal: React.FC<MyListingsModalProps> = ({
@@ -25,6 +26,7 @@ export const MyListingsModal: React.FC<MyListingsModalProps> = ({
   onRefreshProducts,
   categories = DEFAULT_META_CATEGORIES,
   campuses = DEFAULT_META_CAMPUSES,
+  refreshKey = 0,
 }) => {
   const categoryOptions =
     categories.length > 0 ? categories.map((c) => c.name) : DEFAULT_META_CATEGORIES.map((c) => c.name);
@@ -36,6 +38,9 @@ export const MyListingsModal: React.FC<MyListingsModalProps> = ({
       ? universityOptions
       : DEFAULT_META_CAMPUSES.filter((c) => c.type === 'university').map((c) => c.name);
   const [listings, setListings] = useState<Product[]>([]);
+  const [statusFilter, setStatusFilter] = useState<
+    'all' | 'active' | 'sold' | 'hidden' | 'flagged'
+  >('all');
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [actionId, setActionId] = useState<string | null>(null);
@@ -50,6 +55,7 @@ export const MyListingsModal: React.FC<MyListingsModalProps> = ({
   const [editPrice, setEditPrice] = useState<number | ''>('');
   const [editCondition, setEditCondition] = useState('');
   const [editCampus, setEditCampus] = useState('');
+  const [editLocation, setEditLocation] = useState('');
   const [editPhone, setEditPhone] = useState('');
   const [editShowPhone, setEditShowPhone] = useState(false);
   const [editDescription, setEditDescription] = useState('');
@@ -94,7 +100,7 @@ export const MyListingsModal: React.FC<MyListingsModalProps> = ({
       setBuyersError(null);
       fetchMyListings();
     }
-  }, [isOpen]);
+  }, [isOpen, refreshKey]);
 
   const handleOpenEdit = (item: Product) => {
     if (item.moderationStatus === 'hidden') return;
@@ -109,6 +115,7 @@ export const MyListingsModal: React.FC<MyListingsModalProps> = ({
     setEditPrice(item.price ?? '');
     setEditCondition(item.condition || '');
     setEditCampus(item.campus || '');
+    setEditLocation(item.location || '');
     setEditPhone(item.sellerPhone || '');
     setEditShowPhone(Boolean(item.showPhone));
     setEditDescription(item.description || '');
@@ -151,6 +158,7 @@ export const MyListingsModal: React.FC<MyListingsModalProps> = ({
           price: priceNum,
           condition: editCondition.trim(),
           campus: editCampus.trim(),
+          location: editLocation.trim() || undefined,
           showPhone: editShowPhone,
           sellerPhone: trimmedPhone,
           description: editDescription.trim(),
@@ -323,6 +331,21 @@ export const MyListingsModal: React.FC<MyListingsModalProps> = ({
 
   if (!isOpen) return null;
 
+  const filteredListings = listings.filter((item) => {
+    if (statusFilter === 'all') return true;
+    if (statusFilter === 'hidden') return item.moderationStatus === 'hidden';
+    if (statusFilter === 'flagged') return item.moderationStatus === 'flagged';
+    if (statusFilter === 'sold') return item.moderationStatus !== 'hidden' && item.status === 'Đã bán';
+    if (statusFilter === 'active') {
+      return (
+        item.moderationStatus !== 'hidden' &&
+        item.moderationStatus !== 'flagged' &&
+        item.status !== 'Đã bán'
+      );
+    }
+    return true;
+  });
+
   const formatPrice = (price: number) => {
     return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(price);
   };
@@ -385,7 +408,39 @@ export const MyListingsModal: React.FC<MyListingsModalProps> = ({
 
           {!loading && !error && listings.length > 0 && (
             <div className="space-y-3">
-              {listings.map((item) => {
+              {/* Status filter pills */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(
+                  [
+                    { value: 'all', label: 'Tất cả' },
+                    { value: 'active', label: 'Đang bán' },
+                    { value: 'sold', label: 'Đã bán' },
+                    { value: 'hidden', label: 'Đang ẩn' },
+                    { value: 'flagged', label: 'Chờ duyệt' },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => setStatusFilter(opt.value)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
+                      statusFilter === opt.value
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                        : 'bg-slate-50 text-slate-600 border-slate-200/80 hover:bg-slate-100 hover:text-slate-900'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+
+              {filteredListings.length === 0 && (
+                <div className="text-center py-8 bg-slate-50/70 rounded-xl border border-slate-200/80 text-xs text-slate-500">
+                  Không có tin đăng nào thuộc trạng thái này.
+                </div>
+              )}
+
+              {filteredListings.map((item) => {
                 const isHidden = item.moderationStatus === 'hidden';
                 const isFlagged = item.moderationStatus === 'flagged';
                 const isAppealPending = item.appealStatus === 'pending';
@@ -728,6 +783,18 @@ export const MyListingsModal: React.FC<MyListingsModalProps> = ({
                               </option>
                             ))}
                           </select>
+                        </div>
+
+                        <div className="sm:col-span-2 space-y-1">
+                          <label className="text-[11px] font-bold text-slate-700">Địa điểm giao dịch *</label>
+                          <input
+                            type="text"
+                            required
+                            value={editLocation}
+                            onChange={(e) => setEditLocation(e.target.value)}
+                            placeholder="vd: Khu trọ Z115, Tân Thịnh, Cổng ĐH CNTT..."
+                            className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:border-emerald-500"
+                          />
                         </div>
 
                         <div className="sm:col-span-2 rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 space-y-2">

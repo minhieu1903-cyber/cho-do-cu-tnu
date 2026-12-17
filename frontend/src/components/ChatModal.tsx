@@ -146,6 +146,10 @@ export const ChatModal: React.FC<ChatModalProps> = ({
       activeConversation.product.buyerId &&
       String(activeConversation.product.buyerId) === currentUserId,
   );
+  const isProductHidden = Boolean(
+    activeConversation?.product?.moderationStatus &&
+      activeConversation.product.moderationStatus !== 'approved',
+  );
   const canCompleteDeal = Boolean(
     isSeller &&
       activeConversation?.product &&
@@ -418,7 +422,7 @@ export const ChatModal: React.FC<ChatModalProps> = ({
   };
 
   const handleCompleteDeal = async () => {
-    if (!activeConversation?.product || !activeConversation.otherUser || completing) return;
+    if (!activeConversation?.product || !activeConversation.otherUser || completing || isProductHidden) return;
     const confirmed = window.confirm(
       `Xác nhận chốt bán "${activeConversation.product.title}" cho ${activeConversation.otherUser.fullName}? Sau khi chốt, sản phẩm sẽ chuyển sang trạng thái "Đã bán" và người mua có thể gửi đánh giá uy tín.`,
     );
@@ -752,6 +756,12 @@ export const ChatModal: React.FC<ChatModalProps> = ({
                             >
                               {activeConversation.product.status}
                             </span>
+                            {isProductHidden && (
+                              <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md border bg-rose-50 text-rose-700 border-rose-200">
+                                <AlertCircle className="w-3 h-3 shrink-0" />
+                                Tin đăng đang bị tạm ẩn
+                              </span>
+                            )}
                             <span className="text-xs font-extrabold text-emerald-700">
                               {formatPrice(activeConversation.product.price)}
                             </span>
@@ -767,9 +777,14 @@ export const ChatModal: React.FC<ChatModalProps> = ({
                         {canCompleteDeal && (
                           <button
                             type="button"
-                            disabled={completing}
+                            disabled={completing || isProductHidden}
                             onClick={handleCompleteDeal}
-                            className="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold px-3 py-2 rounded-xl shadow-xs transition-colors"
+                            title={
+                              isProductHidden
+                                ? 'Không thể chốt bán khi tin đăng đang bị tạm ẩn'
+                                : undefined
+                            }
+                            className="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold px-3 py-2 rounded-xl shadow-xs transition-colors"
                           >
                             {completing ? (
                               <Loader2 className="w-3.5 h-3.5 animate-spin" />

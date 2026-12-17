@@ -135,6 +135,7 @@ export interface ChatProductSummary {
   price: number;
   images: string[];
   status: ProductStatus;
+  moderationStatus?: string;
   buyerId: string | null;
 }
 

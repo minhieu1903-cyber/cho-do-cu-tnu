@@ -17,10 +17,13 @@ import {
   Loader2,
   Lock,
   MessageSquare,
+  Package,
   RefreshCw,
   RotateCcw,
+  Search,
   ShieldAlert,
   ShieldCheck,
+  Trash2,
   Unlock,
   Users,
   X,
@@ -28,6 +31,7 @@ import {
 import { AdminVerificationsTab } from './admin/AdminVerificationsTab';
 import { AdminMetaTab } from './admin/AdminMetaTab';
 import { AdminStatsTab } from './admin/AdminStatsTab';
+import { ConfirmActionModal, type ConfirmTone } from './ConfirmActionModal';
 
 interface AdminModerationModalProps {
   isOpen: boolean;
@@ -44,15 +48,33 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({
 }) => {
   const [loading, setLoading] = useState(false);
   const [activeTab, setActiveTab] = useState<
-    'flagged' | 'reports' | 'appeals_hidden' | 'users' | 'verifications' | 'meta' | 'stats'
+    'all_products' | 'flagged' | 'reports' | 'appeals_hidden' | 'users' | 'verifications' | 'meta' | 'stats'
   >('flagged');
   const [tabRefreshKey, setTabRefreshKey] = useState(0);
   const [pendingVerificationsCount, setPendingVerificationsCount] = useState<number | null>(null);
+  const [allProducts, setAllProducts] = useState<any[]>([]);
+  const [allProductsLoaded, setAllProductsLoaded] = useState(false);
+  const [loadingAllProducts, setLoadingAllProducts] = useState(false);
+  const [allProductsSearch, setAllProductsSearch] = useState('');
+  const [allProductsStatus, setAllProductsStatus] = useState<
+    'all' | 'approved' | 'flagged' | 'hidden' | 'sold'
+  >('all');
+
   const [flaggedProducts, setFlaggedProducts] = useState<any[]>([]);
   const [hiddenProducts, setHiddenProducts] = useState<any[]>([]);
   const [appealedProducts, setAppealedProducts] = useState<any[]>([]);
   const [reports, setReports] = useState<any[]>([]);
+  const [reportStatusFilter, setReportStatusFilter] = useState<
+    'all' | 'pending' | 'resolved' | 'dismissed'
+  >('all');
+  const [reportSearch, setReportSearch] = useState('');
+
   const [users, setUsers] = useState<any[]>([]);
+  const [userStatusFilter, setUserStatusFilter] = useState<
+    'all' | 'active' | 'banned' | 'verified'
+  >('all');
+  const [userSearch, setUserSearch] = useState('');
+
   const [stats, setStats] = useState({
     totalApproved: 0,
     totalFlagged: 0,
@@ -61,6 +83,16 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({
     pendingAppeals: 0,
   });
   const [error, setError] = useState<string | null>(null);
+
+  // Processing & confirm modal state
+  const [processingId, setProcessingId] = useState<string | null>(null);
+  const [confirmState, setConfirmState] = useState<{
+    title: string;
+    message: React.ReactNode;
+    confirmLabel: string;
+    tone: ConfirmTone;
+    onConfirm: () => Promise<void>;
+  } | null>(null);
 
   // Preview modal state
   const [previewProductId, setPreviewProductId] = useState<string | null>(null);
@@ -136,11 +168,38 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({
     }
   };
 
+  const fetchAllProducts = async () => {
+    try {
+      setLoadingAllProducts(true);
+      setError(null);
+      const token =
+        localStorage.getItem('tnu_access_token') ||
+        localStorage.getItem('access_token');
+      const res = await fetch(`${API_URL}/api/products/admin/all`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      if (!res.ok) {
+        throw new Error('Không thể tải danh sách tất cả tin đăng');
+      }
+      const data = await res.json();
+      setAllProducts(Array.isArray(data) ? data : []);
+      setAllProductsLoaded(true);
+    } catch (err: any) {
+      setError(err.message || 'Lỗi kết nối');
+    } finally {
+      setLoadingAllProducts(false);
+    }
+  };
+
   useEffect(() => {
     if (isOpen) {
       fetchDashboard();
       if (activeTab === 'users') {
         fetchUsers();
+      } else if (activeTab === 'all_products') {
+        fetchAllProducts();
       }
     }
   }, [isOpen]);
@@ -148,6 +207,8 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({
   useEffect(() => {
     if (isOpen && activeTab === 'users') {
       fetchUsers();
+    } else if (isOpen && activeTab === 'all_products') {
+      fetchAllProducts();
     }
   }, [activeTab, isOpen]);
 
@@ -177,12 +238,22 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({
     }
   };
 
+  const refreshProductViews = async () => {
+    await fetchDashboard();
+    if (allProductsLoaded || activeTab === 'all_products') {
+      await fetchAllProducts();
+    }
+    onActionSuccess();
+  };
+
   const handleModerateProduct = async (
     id: string,
     status: 'approved' | 'hidden',
     reason?: string
   ) => {
+    if (processingId) return;
     try {
+      setProcessingId(id);
       const token =
         localStorage.getItem('tnu_access_token') ||
         localStorage.getItem('access_token');
@@ -194,11 +265,42 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({
         },
         body: JSON.stringify({ status, reason }),
       });
-      if (!res.ok) throw new Error('Thao tác thất bại');
-      await fetchDashboard();
-      onActionSuccess();
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        throw new Error(errJson.message || 'Thao tác thất bại');
+      }
+      setConfirmState(null);
+      await refreshProductViews();
     } catch (err: any) {
       alert(err.message || 'Có lỗi xảy ra');
+    } finally {
+      setProcessingId(null);
+    }
+  };
+
+  const handleAdminDeleteProduct = async (id: string) => {
+    if (processingId) return;
+    try {
+      setProcessingId(id);
+      const token =
+        localStorage.getItem('tnu_access_token') ||
+        localStorage.getItem('access_token');
+      const res = await fetch(`${API_URL}/api/products/admin/${id}`, {
+        method: 'DELETE',
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        throw new Error(errJson.message || 'Xóa tin đăng thất bại');
+      }
+      setConfirmState(null);
+      await refreshProductViews();
+    } catch (err: any) {
+      alert(err.message || 'Có lỗi xảy ra');
+    } finally {
+      setProcessingId(null);
     }
   };
 
@@ -206,7 +308,9 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({
     id: string,
     action: 'approve' | 'reject'
   ) => {
+    if (processingId) return;
     try {
+      setProcessingId(id);
       const token =
         localStorage.getItem('tnu_access_token') ||
         localStorage.getItem('access_token');
@@ -219,19 +323,26 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({
         },
         body: JSON.stringify({ action, note }),
       });
-      if (!res.ok) throw new Error('Thao tác xử lý kháng cáo thất bại');
-      await fetchDashboard();
-      onActionSuccess();
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        throw new Error(errJson.message || 'Thao tác xử lý kháng cáo thất bại');
+      }
+      setConfirmState(null);
+      await refreshProductViews();
     } catch (err: any) {
       alert(err.message || 'Có lỗi xảy ra');
+    } finally {
+      setProcessingId(null);
     }
   };
 
   const handleResolveReport = async (
     reportId: string,
-    action: 'hide_product' | 'dismiss'
+    action: 'hide_product' | 'dismiss' | 'reopen'
   ) => {
+    if (processingId) return;
     try {
+      setProcessingId(reportId);
       const token =
         localStorage.getItem('tnu_access_token') ||
         localStorage.getItem('access_token');
@@ -246,15 +357,21 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({
           body: JSON.stringify({ action }),
         }
       );
-      if (!res.ok) throw new Error('Thao tác thất bại');
-      await fetchDashboard();
-      onActionSuccess();
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        throw new Error(errJson.message || 'Thao tác thất bại');
+      }
+      setConfirmState(null);
+      await refreshProductViews();
     } catch (err: any) {
       alert(err.message || 'Có lỗi xảy ra');
+    } finally {
+      setProcessingId(null);
     }
   };
 
   const handleToggleUserBan = async (user: any) => {
+    if (processingId) return;
     const isBannedTarget = !user.isBanned;
     let reason = user.banReason || '';
     if (isBannedTarget) {
@@ -268,6 +385,7 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({
     }
 
     try {
+      setProcessingId(user.id);
       const token =
         localStorage.getItem('tnu_access_token') ||
         localStorage.getItem('access_token');
@@ -293,16 +411,69 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({
       }
       setBanModalUser(null);
       setBanReasonInput('');
+      setConfirmState(null);
       await fetchUsers();
       onActionSuccess();
     } catch (err: any) {
       alert(err.message || 'Có lỗi xảy ra');
+    } finally {
+      setProcessingId(null);
     }
   };
 
   if (!isOpen) return null;
 
   const pendingReportsCount = reports.filter((r) => r.status === 'pending').length;
+  const isAnyBusy = processingId !== null;
+  const totalAllProductsCount = allProductsLoaded
+    ? allProducts.length
+    : stats.totalApproved + stats.totalFlagged + stats.totalHidden;
+
+  const filteredAllProducts = allProducts.filter((p) => {
+    if (allProductsStatus === 'approved' && (p.moderationStatus !== 'approved' || p.status === 'Đã bán')) return false;
+    if (allProductsStatus === 'flagged' && p.moderationStatus !== 'flagged') return false;
+    if (allProductsStatus === 'hidden' && p.moderationStatus !== 'hidden') return false;
+    if (allProductsStatus === 'sold' && p.status !== 'Đã bán') return false;
+    if (allProductsSearch.trim()) {
+      const q = allProductsSearch.trim().toLowerCase();
+      const titleMatch = (p.title || '').toLowerCase().includes(q);
+      const sellerMatch = (p.sellerName || '').toLowerCase().includes(q);
+      if (!titleMatch && !sellerMatch) return false;
+    }
+    return true;
+  });
+
+  const filteredReports = reports.filter((r) => {
+    if (reportStatusFilter !== 'all' && r.status !== reportStatusFilter) return false;
+    if (reportSearch.trim()) {
+      const q = reportSearch.trim().toLowerCase();
+      const hay = `${r.productTitle || ''} ${r.reporterName || ''} ${r.reason || ''} ${r.details || ''}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  const filteredUsers = users.filter((u) => {
+    if (userStatusFilter === 'active' && u.isBanned) return false;
+    if (userStatusFilter === 'banned' && !u.isBanned) return false;
+    if (userStatusFilter === 'verified' && !u.isVerified) return false;
+    if (userSearch.trim()) {
+      const q = userSearch.trim().toLowerCase();
+      const hay = `${u.fullName || ''} ${u.email || ''} ${u.studentId || ''} ${u.university || ''}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  const openConfirm = (
+    title: string,
+    message: React.ReactNode,
+    confirmLabel: string,
+    tone: ConfirmTone,
+    onConfirm: () => Promise<void>,
+  ) => {
+    setConfirmState({ title, message, confirmLabel, tone, onConfirm });
+  };
 
   const navItems: {
     id: typeof activeTab;
@@ -331,6 +502,12 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({
       icon: ShieldAlert,
       count: appealedProducts.length + hiddenProducts.length,
       highlight: appealedProducts.length > 0,
+    },
+    {
+      id: 'all_products',
+      label: 'Tất cả tin đăng',
+      icon: Package,
+      count: totalAllProductsCount,
     },
     {
       id: 'users',
@@ -384,6 +561,7 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({
               onClick={() => {
                 fetchDashboard();
                 if (activeTab === 'users') fetchUsers();
+                if (activeTab === 'all_products') fetchAllProducts();
                 setTabRefreshKey((k) => k + 1);
               }}
               disabled={loading}
@@ -547,6 +725,7 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({
             appealedProducts.length === 0 &&
             hiddenProducts.length === 0 &&
             users.length === 0 &&
+            activeTab !== 'all_products' &&
             activeTab !== 'verifications' &&
             activeTab !== 'meta' &&
             activeTab !== 'stats' ? (
@@ -633,24 +812,57 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({
                           </button>
                           <button
                             type="button"
+                            disabled={isAnyBusy}
                             onClick={() =>
-                              handleModerateProduct(
-                                p.id,
-                                'hidden',
-                                'Quản trị viên xác nhận vi phạm quy chế sàn sinh viên TNU'
+                              openConfirm(
+                                'Xác nhận ẩn tin đăng',
+                                <>
+                                  Bạn có chắc chắn muốn ẩn tin{' '}
+                                  <strong className="text-slate-900">&ldquo;{p.title}&rdquo;</strong>{' '}
+                                  do vi phạm quy chế?
+                                </>,
+                                'Ẩn tin',
+                                'danger',
+                                () =>
+                                  handleModerateProduct(
+                                    p.id,
+                                    'hidden',
+                                    'Quản trị viên xác nhận vi phạm quy chế sàn sinh viên TNU'
+                                  )
                               )
                             }
-                            className="px-3 py-1.5 bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-medium rounded-lg transition inline-flex items-center gap-1.5"
+                            className="px-3 py-1.5 bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-medium rounded-lg transition inline-flex items-center gap-1.5 disabled:opacity-50"
                           >
-                            <EyeOff className="w-3.5 h-3.5" strokeWidth={1.75} />
+                            {processingId === p.id ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" strokeWidth={1.75} />
+                            ) : (
+                              <EyeOff className="w-3.5 h-3.5" strokeWidth={1.75} />
+                            )}
                             Ẩn tin
                           </button>
                           <button
                             type="button"
-                            onClick={() => handleModerateProduct(p.id, 'approved')}
-                            className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium rounded-lg transition inline-flex items-center gap-1.5"
+                            disabled={isAnyBusy}
+                            onClick={() =>
+                              openConfirm(
+                                'Xác nhận duyệt hiển thị',
+                                <>
+                                  Cho phép tin{' '}
+                                  <strong className="text-slate-900">&ldquo;{p.title}&rdquo;</strong>{' '}
+                                  hiển thị công khai trên sàn?
+                                </>,
+                                'Duyệt hiển thị',
+                                'emerald',
+                                () => handleModerateProduct(p.id, 'approved')
+                              )
+                            }
+                            className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium rounded-lg transition inline-flex items-center gap-1.5 disabled:opacity-50"
                           >
-                            <Check className="w-3.5 h-3.5" strokeWidth={1.75} />
+                            {processingId === p.id ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" strokeWidth={1.75} />
+                            ) : (
+                              <Check className="w-3.5 h-3.5" strokeWidth={1.75} />
+                            )}
                             Duyệt hiển thị
                           </button>
                         </div>
@@ -660,22 +872,64 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({
                 </div>
               )
             ) : activeTab === 'reports' ? (
-              reports.length === 0 ? (
-                <div className="text-center py-16 bg-slate-50/60 rounded-xl border border-slate-200/80">
-                  <CheckCircle2
-                    className="w-8 h-8 text-emerald-600 mx-auto mb-2.5"
-                    strokeWidth={1.75}
-                  />
-                  <p className="text-sm font-semibold text-slate-900">
-                    Không có báo cáo vi phạm nào từ sinh viên
-                  </p>
-                  <p className="text-xs text-slate-500 mt-1">
-                    Cộng đồng đang hoạt động rất văn minh.
-                  </p>
+              <div className="space-y-4">
+                {/* Filter & Search Bar */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                  <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-lg bg-slate-100/80 border border-slate-200/70">
+                    {(
+                      [
+                        { value: 'all', label: 'Tất cả' },
+                        { value: 'pending', label: 'Chờ xử lý' },
+                        { value: 'resolved', label: 'Đã xử lý' },
+                        { value: 'dismissed', label: 'Đã bỏ qua' },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => setReportStatusFilter(opt.value)}
+                        className={`px-2.5 py-1.5 rounded-md text-xs font-medium transition border ${
+                          reportStatusFilter === opt.value
+                            ? 'bg-white text-emerald-700 shadow-xs font-semibold border-slate-200/80'
+                            : 'text-slate-600 hover:text-slate-900 border-transparent'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="relative w-full sm:w-64">
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="text"
+                      value={reportSearch}
+                      onChange={(e) => setReportSearch(e.target.value)}
+                      placeholder="Tìm tiêu đề tin, người báo cáo..."
+                      className="w-full pl-8 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500"
+                    />
+                  </div>
                 </div>
-              ) : (
-                <div className="space-y-3">
-                  {reports.map((r) => (
+
+                {filteredReports.length === 0 ? (
+                  <div className="text-center py-16 bg-slate-50/60 rounded-xl border border-slate-200/80">
+                    <CheckCircle2
+                      className="w-8 h-8 text-emerald-600 mx-auto mb-2.5"
+                      strokeWidth={1.75}
+                    />
+                    <p className="text-sm font-semibold text-slate-900">
+                      {reports.length === 0
+                        ? 'Không có báo cáo vi phạm nào từ sinh viên'
+                        : 'Không tìm thấy báo cáo khớp bộ lọc'}
+                    </p>
+                    <p className="text-xs text-slate-500 mt-1">
+                      {reports.length === 0
+                        ? 'Cộng đồng đang hoạt động rất văn minh.'
+                        : 'Thử thay đổi từ khóa tìm kiếm hoặc trạng thái lọc.'}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {filteredReports.map((r) => (
                     <div
                       key={r.id}
                       className="bg-white rounded-xl p-4 border border-slate-200/80 flex flex-col lg:flex-row gap-4 items-start lg:items-center justify-between"
@@ -745,26 +999,84 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({
                           <>
                             <button
                               type="button"
-                              onClick={() => handleResolveReport(r.id, 'dismiss')}
-                              className="px-3 py-1.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-600 text-xs font-medium rounded-lg transition"
+                              disabled={isAnyBusy}
+                              onClick={() =>
+                                openConfirm(
+                                  'Bỏ qua báo cáo này?',
+                                  <>
+                                    Báo cáo về tin{' '}
+                                    <strong className="text-slate-900">&ldquo;{r.productTitle}&rdquo;</strong>{' '}
+                                    sẽ được đánh dấu là đã bỏ qua và tin đăng vẫn tiếp tục hiển thị.
+                                  </>,
+                                  'Bỏ qua báo cáo',
+                                  'warning',
+                                  () => handleResolveReport(r.id, 'dismiss')
+                                )
+                              }
+                              className="px-3 py-1.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-600 text-xs font-medium rounded-lg transition disabled:opacity-50"
                             >
                               Bỏ qua
                             </button>
                             <button
                               type="button"
-                              onClick={() => handleResolveReport(r.id, 'hide_product')}
-                              className="px-3 py-1.5 bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-medium rounded-lg transition inline-flex items-center gap-1.5"
+                              disabled={isAnyBusy}
+                              onClick={() =>
+                                openConfirm(
+                                  'Ẩn tin & Xử lý báo cáo',
+                                  <>
+                                    Ẩn tin{' '}
+                                    <strong className="text-slate-900">&ldquo;{r.productTitle}&rdquo;</strong>{' '}
+                                    và đánh dấu toàn bộ báo cáo liên quan là đã xử lý?
+                                  </>,
+                                  'Ẩn tin & Xử lý',
+                                  'danger',
+                                  () => handleResolveReport(r.id, 'hide_product')
+                                )
+                              }
+                              className="px-3 py-1.5 bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-medium rounded-lg transition inline-flex items-center gap-1.5 disabled:opacity-50"
                             >
-                              <EyeOff className="w-3.5 h-3.5" strokeWidth={1.75} />
+                              {processingId === r.id ? (
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" strokeWidth={1.75} />
+                              ) : (
+                                <EyeOff className="w-3.5 h-3.5" strokeWidth={1.75} />
+                              )}
                               Ẩn tin &amp; Xử lý
                             </button>
                           </>
                         )}
+                        {r.status === 'dismissed' && (
+                          <button
+                            type="button"
+                            disabled={isAnyBusy}
+                            onClick={() =>
+                              openConfirm(
+                                'Mở lại báo cáo?',
+                                <>
+                                  Đưa báo cáo về tin{' '}
+                                  <strong className="text-slate-900">&ldquo;{r.productTitle}&rdquo;</strong>{' '}
+                                  quay lại trạng thái chờ xử lý?
+                                </>,
+                                'Mở lại',
+                                'warning',
+                                () => handleResolveReport(r.id, 'reopen')
+                              )
+                            }
+                            className="px-3 py-1.5 bg-white border border-amber-200 text-amber-700 hover:bg-amber-50 text-xs font-medium rounded-lg transition inline-flex items-center gap-1.5 disabled:opacity-50"
+                          >
+                            {processingId === r.id ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" strokeWidth={1.75} />
+                            ) : (
+                              <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.75} />
+                            )}
+                            Mở lại
+                          </button>
+                        )}
                       </div>
                     </div>
                   ))}
-                </div>
-              )
+                  </div>
+                )}
+              </div>
             ) : activeTab === 'appeals_hidden' ? (
               <div className="space-y-6">
                 {/* Appealed Products Section */}
@@ -862,18 +1174,47 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({
                               </button>
                               <button
                                 type="button"
-                                onClick={() => handleResolveAppeal(p.id, 'reject')}
-                                className="px-3 py-1.5 bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-medium rounded-lg transition inline-flex items-center gap-1.5"
+                                disabled={isAnyBusy}
+                                onClick={() =>
+                                  openConfirm(
+                                    'Từ chối kháng cáo?',
+                                    <>
+                                      Từ chối giải trình của người bán cho tin{' '}
+                                      <strong className="text-slate-900">&ldquo;{p.title}&rdquo;</strong>?
+                                      Tin đăng sẽ tiếp tục bị ẩn.
+                                    </>,
+                                    'Từ chối kháng cáo',
+                                    'danger',
+                                    () => handleResolveAppeal(p.id, 'reject')
+                                  )
+                                }
+                                className="px-3 py-1.5 bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-medium rounded-lg transition inline-flex items-center gap-1.5 disabled:opacity-50"
                               >
                                 <X className="w-3.5 h-3.5" strokeWidth={1.75} />
                                 Từ chối
                               </button>
                               <button
                                 type="button"
-                                onClick={() => handleResolveAppeal(p.id, 'approve')}
-                                className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium rounded-lg transition inline-flex items-center gap-1.5"
+                                disabled={isAnyBusy}
+                                onClick={() =>
+                                  openConfirm(
+                                    'Chấp nhận kháng cáo & Khôi phục?',
+                                    <>
+                                      Chấp nhận kháng cáo và khôi phục hiển thị cho tin{' '}
+                                      <strong className="text-slate-900">&ldquo;{p.title}&rdquo;</strong>?
+                                    </>,
+                                    'Chấp nhận & Khôi phục',
+                                    'emerald',
+                                    () => handleResolveAppeal(p.id, 'approve')
+                                  )
+                                }
+                                className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium rounded-lg transition inline-flex items-center gap-1.5 disabled:opacity-50"
                               >
-                                <Check className="w-3.5 h-3.5" strokeWidth={1.75} />
+                                {processingId === p.id ? (
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin" strokeWidth={1.75} />
+                                ) : (
+                                  <Check className="w-3.5 h-3.5" strokeWidth={1.75} />
+                                )}
                                 Chấp nhận &amp; Khôi phục
                               </button>
                             </div>
@@ -949,10 +1290,48 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({
                             </button>
                             <button
                               type="button"
-                              onClick={() => handleModerateProduct(p.id, 'approved')}
-                              className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium rounded-lg transition inline-flex items-center gap-1.5"
+                              disabled={isAnyBusy}
+                              onClick={() =>
+                                openConfirm(
+                                  'Xóa vĩnh viễn tin đăng?',
+                                  <>
+                                    Hành động này sẽ xóa vĩnh viễn tin{' '}
+                                    <strong className="text-slate-900">&ldquo;{p.title}&rdquo;</strong>{' '}
+                                    và không thể khôi phục.
+                                  </>,
+                                  'Xóa vĩnh viễn',
+                                  'danger',
+                                  () => handleAdminDeleteProduct(p.id)
+                                )
+                              }
+                              className="px-3 py-1.5 bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-medium rounded-lg transition inline-flex items-center gap-1.5 disabled:opacity-50"
                             >
-                              <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.75} />
+                              <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
+                              Xóa vĩnh viễn
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isAnyBusy}
+                              onClick={() =>
+                                openConfirm(
+                                  'Khôi phục hiển thị tin đăng?',
+                                  <>
+                                    Khôi phục tin{' '}
+                                    <strong className="text-slate-900">&ldquo;{p.title}&rdquo;</strong>{' '}
+                                    hiển thị trở lại trên sàn?
+                                  </>,
+                                  'Khôi phục hiển thị',
+                                  'emerald',
+                                  () => handleModerateProduct(p.id, 'approved')
+                                )
+                              }
+                              className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium rounded-lg transition inline-flex items-center gap-1.5 disabled:opacity-50"
+                            >
+                              {processingId === p.id ? (
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" strokeWidth={1.75} />
+                              ) : (
+                                <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.75} />
+                              )}
                               Khôi phục hiển thị
                             </button>
                           </div>
@@ -961,6 +1340,219 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({
                     </div>
                   )}
                 </div>
+              </div>
+            ) : activeTab === 'all_products' ? (
+              <div className="space-y-4">
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+                  <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-lg bg-slate-100/80 border border-slate-200/70">
+                    {(
+                      [
+                        { value: 'all', label: 'Tất cả' },
+                        { value: 'approved', label: 'Đang hiển thị' },
+                        { value: 'flagged', label: 'AI gắn cờ' },
+                        { value: 'hidden', label: 'Đang bị ẩn' },
+                        { value: 'sold', label: 'Đã bán' },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => setAllProductsStatus(opt.value)}
+                        className={`px-2.5 py-1.5 rounded-md text-xs font-medium transition border ${
+                          allProductsStatus === opt.value
+                            ? 'bg-white text-emerald-700 shadow-xs font-semibold border-slate-200/80'
+                            : 'text-slate-600 hover:text-slate-900 border-transparent'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="relative w-full lg:w-72">
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="text"
+                      value={allProductsSearch}
+                      onChange={(e) => setAllProductsSearch(e.target.value)}
+                      placeholder="Tìm theo tiêu đề tin hoặc người bán..."
+                      className="w-full pl-8 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500"
+                    />
+                  </div>
+                </div>
+
+                {loadingAllProducts && allProducts.length === 0 ? (
+                  <div className="flex flex-col justify-center items-center py-16 gap-2 text-slate-500">
+                    <Loader2 className="w-5 h-5 animate-spin text-emerald-600" strokeWidth={1.75} />
+                    <span className="text-xs font-medium">Đang tải danh sách tất cả tin đăng...</span>
+                  </div>
+                ) : filteredAllProducts.length === 0 ? (
+                  <div className="text-center py-16 bg-slate-50/60 rounded-xl border border-slate-200/80">
+                    <Package className="w-8 h-8 text-slate-400 mx-auto mb-2.5" strokeWidth={1.75} />
+                    <p className="text-sm font-semibold text-slate-900">
+                      Không tìm thấy tin đăng phù hợp
+                    </p>
+                    <p className="text-xs text-slate-500 mt-1">
+                      Thử thay đổi từ khóa tìm kiếm hoặc bộ lọc trạng thái.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    {filteredAllProducts.map((p) => {
+                      const isHidden = p.moderationStatus === 'hidden';
+                      const isFlagged = p.moderationStatus === 'flagged';
+                      const isSold = p.status === 'Đã bán';
+                      return (
+                        <div
+                          key={p.id}
+                          className="bg-white rounded-xl p-3.5 border border-slate-200/80 flex flex-col lg:flex-row gap-3.5 items-start lg:items-center justify-between"
+                        >
+                          <div className="flex items-start gap-3 min-w-0 flex-1">
+                            <img
+                              src={
+                                p.images?.[0] ||
+                                'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?w=200'
+                              }
+                              alt={p.title}
+                              className="w-16 h-16 rounded-lg object-cover border border-slate-100 shrink-0"
+                            />
+                            <div className="min-w-0 space-y-1">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="px-2 py-0.5 text-[11px] font-medium bg-slate-100 text-slate-600 rounded-md">
+                                  {p.category}
+                                </span>
+                                {isHidden ? (
+                                  <span className="px-2 py-0.5 text-[11px] font-medium rounded-md bg-rose-50 text-rose-700 border border-rose-200/70">
+                                    Đang bị ẩn
+                                  </span>
+                                ) : isFlagged ? (
+                                  <span className="px-2 py-0.5 text-[11px] font-medium rounded-md bg-amber-50 text-amber-700 border border-amber-200/70">
+                                    AI gắn cờ
+                                  </span>
+                                ) : (
+                                  <span className="px-2 py-0.5 text-[11px] font-medium rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200/70">
+                                    Đang hiển thị
+                                  </span>
+                                )}
+                                <span
+                                  className={`px-2 py-0.5 text-[11px] font-medium rounded-md border ${
+                                    isSold
+                                      ? 'bg-slate-100 text-slate-600 border-slate-200'
+                                      : p.status === 'Đã giữ chỗ'
+                                      ? 'bg-amber-50 text-amber-700 border-amber-200/70'
+                                      : 'bg-white text-slate-600 border-slate-200'
+                                  }`}
+                                >
+                                  {p.status}
+                                </span>
+                                <span className="text-[11px] text-slate-400 tabular-nums">
+                                  {new Date(p.createdAt).toLocaleDateString('vi-VN')}
+                                </span>
+                              </div>
+                              <h4 className="text-sm font-semibold text-slate-900 line-clamp-1">
+                                {p.title}
+                              </h4>
+                              <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs">
+                                <span className="text-emerald-700 font-semibold tabular-nums">
+                                  {Number(p.price).toLocaleString('vi-VN')} đ
+                                </span>
+                                <span className="text-slate-500">
+                                  Người bán:{' '}
+                                  <span className="font-medium text-slate-700">{p.sellerName}</span>
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2 justify-end flex-wrap w-full lg:w-auto shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => handlePreviewProduct(p.id)}
+                              className="px-2.5 py-1.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-medium rounded-lg transition inline-flex items-center gap-1.5"
+                            >
+                              <Eye className="w-3.5 h-3.5" strokeWidth={1.75} />
+                              Xem trước
+                            </button>
+                            {!isHidden && (
+                              <button
+                                type="button"
+                                disabled={isAnyBusy}
+                                onClick={() =>
+                                  openConfirm(
+                                    'Xác nhận ẩn tin đăng',
+                                    <>
+                                      Bạn có chắc chắn muốn ẩn tin{' '}
+                                      <strong className="text-slate-900">&ldquo;{p.title}&rdquo;</strong>?
+                                    </>,
+                                    'Ẩn tin',
+                                    'warning',
+                                    () =>
+                                      handleModerateProduct(
+                                        p.id,
+                                        'hidden',
+                                        'Quản trị viên ẩn tin do vi phạm quy chế sàn TNU'
+                                      )
+                                  )
+                                }
+                                className="px-2.5 py-1.5 bg-white border border-amber-200 text-amber-700 hover:bg-amber-50 text-xs font-medium rounded-lg transition inline-flex items-center gap-1.5 disabled:opacity-50"
+                              >
+                                <EyeOff className="w-3.5 h-3.5" strokeWidth={1.75} />
+                                Ẩn tin
+                              </button>
+                            )}
+                            {p.moderationStatus !== 'approved' && (
+                              <button
+                                type="button"
+                                disabled={isAnyBusy}
+                                onClick={() =>
+                                  openConfirm(
+                                    'Khôi phục hiển thị tin đăng?',
+                                    <>
+                                      Khôi phục tin{' '}
+                                      <strong className="text-slate-900">&ldquo;{p.title}&rdquo;</strong>{' '}
+                                      hiển thị công khai trên sàn?
+                                    </>,
+                                    'Khôi phục hiển thị',
+                                    'emerald',
+                                    () => handleModerateProduct(p.id, 'approved')
+                                  )
+                                }
+                                className="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium rounded-lg transition inline-flex items-center gap-1.5 disabled:opacity-50"
+                              >
+                                {processingId === p.id ? (
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin" strokeWidth={1.75} />
+                                ) : (
+                                  <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.75} />
+                                )}
+                                Khôi phục hiển thị
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              disabled={isAnyBusy}
+                              onClick={() =>
+                                openConfirm(
+                                  'Xóa vĩnh viễn tin đăng?',
+                                  <>
+                                    Xóa vĩnh viễn tin{' '}
+                                    <strong className="text-slate-900">&ldquo;{p.title}&rdquo;</strong>{' '}
+                                    khỏi hệ thống? Hành động này không thể hoàn tác.
+                                  </>,
+                                  'Xóa vĩnh viễn',
+                                  'danger',
+                                  () => handleAdminDeleteProduct(p.id)
+                                )
+                              }
+                              className="px-2.5 py-1.5 bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-medium rounded-lg transition inline-flex items-center gap-1.5 disabled:opacity-50"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
+                              Xóa vĩnh viễn
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             ) : activeTab === 'users' ? (
               /* Users Management Tab */
@@ -980,9 +1572,48 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({
                   </button>
                 </div>
 
-                {users.length === 0 ? (
+                {/* Filter & Search Bar for Users */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                  <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-lg bg-slate-100/80 border border-slate-200/70">
+                    {(
+                      [
+                        { value: 'all', label: 'Tất cả' },
+                        { value: 'active', label: 'Đang hoạt động' },
+                        { value: 'banned', label: 'Đã khóa' },
+                        { value: 'verified', label: 'Đã xác thực' },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => setUserStatusFilter(opt.value)}
+                        className={`px-2.5 py-1.5 rounded-md text-xs font-medium transition border ${
+                          userStatusFilter === opt.value
+                            ? 'bg-white text-emerald-700 shadow-xs font-semibold border-slate-200/80'
+                            : 'text-slate-600 hover:text-slate-900 border-transparent'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="relative w-full sm:w-64">
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="text"
+                      value={userSearch}
+                      onChange={(e) => setUserSearch(e.target.value)}
+                      placeholder="Tìm tên, email, MSSV, trường..."
+                      className="w-full pl-8 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500"
+                    />
+                  </div>
+                </div>
+
+                {filteredUsers.length === 0 ? (
                   <div className="text-center py-16 text-slate-500 bg-slate-50/60 rounded-xl border border-slate-200/80 text-xs">
-                    Không có tài khoản nào trong hệ thống.
+                    {users.length === 0
+                      ? 'Không có tài khoản nào trong hệ thống.'
+                      : 'Không tìm thấy tài khoản khớp bộ lọc.'}
                   </div>
                 ) : (
                   <div className="bg-white rounded-xl border border-slate-200/80 overflow-hidden">
@@ -1005,7 +1636,7 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100 text-slate-700">
-                          {users.map((u) => (
+                          {filteredUsers.map((u) => (
                             <tr key={u.id} className="hover:bg-slate-50/60 transition-colors">
                               <td className="px-4 py-3">
                                 <div className="font-semibold text-slate-900">{u.fullName}</div>
@@ -1076,17 +1707,34 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({
                                   (u.isBanned ? (
                                     <button
                                       type="button"
-                                      onClick={() => handleToggleUserBan(u)}
-                                      className="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-medium rounded-lg text-xs transition inline-flex items-center gap-1.5"
+                                      disabled={isAnyBusy}
+                                      onClick={() =>
+                                        openConfirm(
+                                          'Mở khóa tài khoản?',
+                                          <>
+                                            Mở khóa quyền đăng tin và sử dụng sàn cho{' '}
+                                            <strong className="text-slate-900">{u.fullName}</strong> ({u.email})?
+                                          </>,
+                                          'Mở khóa',
+                                          'emerald',
+                                          () => handleToggleUserBan(u)
+                                        )
+                                      }
+                                      className="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-medium rounded-lg text-xs transition inline-flex items-center gap-1.5 disabled:opacity-50"
                                     >
-                                      <Unlock className="w-3.5 h-3.5" strokeWidth={1.75} />
+                                      {processingId === u.id ? (
+                                        <Loader2 className="w-3.5 h-3.5 animate-spin" strokeWidth={1.75} />
+                                      ) : (
+                                        <Unlock className="w-3.5 h-3.5" strokeWidth={1.75} />
+                                      )}
                                       Mở khóa
                                     </button>
                                   ) : (
                                     <button
                                       type="button"
+                                      disabled={isAnyBusy}
                                       onClick={() => setBanModalUser(u)}
-                                      className="px-2.5 py-1.5 bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 font-medium rounded-lg text-xs transition inline-flex items-center gap-1.5"
+                                      className="px-2.5 py-1.5 bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 font-medium rounded-lg text-xs transition inline-flex items-center gap-1.5 disabled:opacity-50"
                                     >
                                       <Lock className="w-3.5 h-3.5" strokeWidth={1.75} />
                                       Khóa đăng tin
@@ -1149,20 +1797,23 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({
             <div className="flex items-center justify-end gap-2 pt-1">
               <button
                 type="button"
+                disabled={processingId === banModalUser.id}
                 onClick={() => {
                   setBanModalUser(null);
                   setBanReasonInput('');
                 }}
-                className="px-3.5 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-medium rounded-lg text-xs transition"
+                className="px-3.5 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-medium rounded-lg text-xs transition disabled:opacity-50"
               >
                 Hủy
               </button>
               <button
                 type="button"
+                disabled={processingId === banModalUser.id}
                 onClick={() => handleToggleUserBan(banModalUser)}
-                className="px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white font-medium rounded-lg text-xs transition"
+                className="px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white font-medium rounded-lg text-xs transition disabled:opacity-50 inline-flex items-center gap-1.5"
               >
-                Xác nhận khóa
+                {processingId === banModalUser.id && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                <span>Xác nhận khóa</span>
               </button>
             </div>
           </div>
@@ -1332,6 +1983,20 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({
           </div>
         </div>
       )}
+      <ConfirmActionModal
+        isOpen={Boolean(confirmState)}
+        title={confirmState?.title || ''}
+        message={confirmState?.message || ''}
+        confirmLabel={confirmState?.confirmLabel || 'Xác nhận'}
+        tone={confirmState?.tone || 'danger'}
+        loading={isAnyBusy}
+        onCancel={() => {
+          if (!isAnyBusy) setConfirmState(null);
+        }}
+        onConfirm={() => {
+          confirmState?.onConfirm();
+        }}
+      />
     </div>
   );
 };

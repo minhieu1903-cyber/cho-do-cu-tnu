@@ -244,8 +244,10 @@ export const CreateProductModal: React.FC<CreateProductModalProps> = ({
       if (data.description) setDescription(data.description);
 
       const normalized = normalizeAiPricingMetadata(data);
+      const isFallbackNoData =
+        normalized?.provider === 'fallback' && (normalized?.comparableCount ?? 0) === 0;
       const recommended = normalized?.suggestedPrice;
-      if (recommended && !Number.isNaN(recommended)) {
+      if (!isFallbackNoData && recommended && !Number.isNaN(recommended)) {
         setPrice(recommended);
       }
 
@@ -479,6 +481,8 @@ export const CreateProductModal: React.FC<CreateProductModalProps> = ({
             const isCurrentPriceRecommended =
               recommendedPrice !== undefined && Number(price) === Math.round(recommendedPrice);
             const comparableCount = aiAnalysisResult.comparableCount;
+            const isFallbackNoData =
+              aiAnalysisResult.provider === 'fallback' && (comparableCount ?? 0) === 0;
             const hasDbStats = Boolean(
               aiAnalysisResult.minPrice ||
                 aiAnalysisResult.avgPrice ||
@@ -504,7 +508,14 @@ export const CreateProductModal: React.FC<CreateProductModalProps> = ({
                 </div>
 
                 {/* Suggested Price Range + 1-tap Apply */}
-                {(suggestedMin || suggestedMax || recommendedPrice) && (
+                {isFallbackNoData ? (
+                  <div className="bg-amber-50/80 border border-amber-200/80 rounded-xl p-3 flex items-start gap-2 text-amber-900">
+                    <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                    <p className="text-[11px] leading-relaxed">
+                      Hiện chưa đủ dữ liệu tham chiếu tự động cho sản phẩm này. Vui lòng tự nhập mức giá bán phù hợp ở ô bên dưới.
+                    </p>
+                  </div>
+                ) : (suggestedMin || suggestedMax || recommendedPrice) && (
                   <div className="bg-emerald-50/80 border border-emerald-200/80 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="space-y-0.5">
                       <span className="text-[11px] font-semibold text-emerald-800 flex items-center gap-1">

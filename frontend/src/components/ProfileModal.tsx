@@ -18,9 +18,9 @@ import {
   Clock,
   IdCard,
 } from 'lucide-react';
-import type { UserReviewsResponse } from '../types';
+import type { CampusItem, UserReviewsResponse } from '../types';
 import { API_URL } from '../config';
-import { TNU_CAMPUSES, TNU_AREAS } from '../constants/tnu';
+import { DEFAULT_META_CAMPUSES } from '../constants/tnu';
 
 interface ProfileModalProps {
   isOpen: boolean;
@@ -30,6 +30,7 @@ interface ProfileModalProps {
   onOpenVerify: () => void;
   onOpenMyListings: () => void;
   onOpenAdmin?: () => void;
+  campuses?: CampusItem[];
 }
 
 const compressAvatar = (file: File, maxSize = 512): Promise<File> =>
@@ -75,8 +76,23 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   onOpenVerify,
   onOpenMyListings,
   onOpenAdmin,
+  campuses = DEFAULT_META_CAMPUSES,
 }) => {
   const isAdmin = user?.role === 'admin';
+  const universityOptions = campuses
+    .filter((c) => c.type === 'university' && c.isActive !== false)
+    .map((c) => c.name);
+  const resolvedUniversities =
+    universityOptions.length > 0
+      ? universityOptions
+      : DEFAULT_META_CAMPUSES.filter((c) => c.type === 'university').map((c) => c.name);
+  const areaOptions = campuses
+    .filter((c) => c.type === 'area' && c.isActive !== false)
+    .map((c) => c.name);
+  const resolvedAreas =
+    areaOptions.length > 0
+      ? areaOptions
+      : DEFAULT_META_CAMPUSES.filter((c) => c.type === 'area').map((c) => c.name);
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [university, setUniversity] = useState('');
@@ -98,14 +114,14 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
       setFullName(user.fullName || '');
       setPhone(user.phone || '');
 
-      const matchedCampus = TNU_CAMPUSES.find(
-        (c) =>
-          c.label === user.university ||
+      const matchedUniversity = resolvedUniversities.find(
+        (name) =>
+          name === user.university ||
           (user.university &&
-            (user.university.toUpperCase().includes(c.code) ||
-              c.label.toLowerCase().includes(user.university.toLowerCase()))),
+            (name.toLowerCase().includes(user.university.toLowerCase()) ||
+              user.university.toLowerCase().includes(name.toLowerCase()))),
       );
-      setUniversity(matchedCampus ? matchedCampus.label : user.university || '');
+      setUniversity(matchedUniversity || user.university || '');
 
       setArea(user.area || '');
       setAvatarFile(null);
@@ -308,7 +324,9 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                 ? 'bg-emerald-50/70 border-emerald-200/80'
                 : verificationStatus === 'pending'
                   ? 'bg-amber-50/70 border-amber-200/80'
-                  : 'bg-slate-50 border-slate-200'
+                  : verificationStatus === 'rejected'
+                    ? 'bg-rose-50/70 border-rose-200/80'
+                    : 'bg-slate-50 border-slate-200'
             }`}
           >
             <div className="flex items-start gap-3 min-w-0">
@@ -338,7 +356,13 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                       Đang chờ duyệt
                     </span>
                   )}
-                  {(verificationStatus === 'none' || verificationStatus === 'rejected') && (
+                  {verificationStatus === 'rejected' && (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-700 bg-rose-100/80 px-2 py-0.5 rounded-full">
+                      <ShieldAlert className="w-3 h-3" strokeWidth={2} />
+                      Bị từ chối
+                    </span>
+                  )}
+                  {verificationStatus === 'none' && (
                     <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-700 bg-slate-200/70 px-2 py-0.5 rounded-full">
                       <ShieldAlert className="w-3 h-3" strokeWidth={2} />
                       Chưa xác thực
@@ -351,20 +375,31 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                     : verificationStatus === 'pending'
                       ? 'Ảnh thẻ sinh viên của bạn đã được lưu an toàn và đang chờ Quản trị viên kiểm duyệt. Tích xanh sẽ tự động hiển thị sau khi duyệt.'
                       : verificationStatus === 'rejected'
-                        ? 'Hồ sơ xác thực trước đó chưa đạt yêu cầu (ảnh mờ hoặc thông tin chưa rõ). Vui lòng tải lại ảnh thẻ sinh viên rõ nét.'
+                        ? 'Hồ sơ xác thực trước đó chưa đạt yêu cầu. Vui lòng kiểm tra lý do bên dưới và tải lại ảnh thẻ sinh viên rõ nét.'
                         : 'Tải lên ảnh thẻ sinh viên TNU để nhận tích xanh uy tín khi đăng tin và trao đổi cùng cộng đồng sinh viên.'}
                 </p>
+                {verificationStatus === 'rejected' && user.verificationNote && (
+                  <p className="mt-1.5 text-[11px] text-rose-800 bg-white/90 border border-rose-200 rounded-lg px-2.5 py-1.5 leading-snug">
+                    <span className="font-semibold">Lý do từ chối:</span> {user.verificationNote}
+                  </p>
+                )}
               </div>
             </div>
 
-            {(verificationStatus === 'none' || verificationStatus === 'rejected') && (
+            {verificationStatus !== 'approved' && (
               <button
                 type="button"
                 onClick={onOpenVerify}
                 className="shrink-0 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl shadow-xs transition-colors"
               >
                 <IdCard className="w-3.5 h-3.5" strokeWidth={1.75} />
-                <span>Xác thực thẻ SV</span>
+                <span>
+                  {verificationStatus === 'pending'
+                    ? 'Nộp lại ảnh khác'
+                    : verificationStatus === 'rejected'
+                      ? 'Gửi lại thẻ SV'
+                      : 'Xác thực thẻ SV'}
+                </span>
               </button>
             )}
           </div>
@@ -446,9 +481,12 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                     className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:border-emerald-500 focus:outline-none transition-all appearance-none cursor-pointer"
                   >
                     <option value="">-- Chọn trường đại học / đơn vị --</option>
-                    {TNU_CAMPUSES.map((c) => (
-                      <option key={c.code} value={c.label}>
-                        {c.label}
+                    {university && !resolvedUniversities.includes(university) && (
+                      <option value={university}>{university}</option>
+                    )}
+                    {resolvedUniversities.map((name) => (
+                      <option key={name} value={name}>
+                        {name}
                       </option>
                     ))}
                   </select>
@@ -476,7 +514,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                     Gợi ý khu vực phổ biến TNU:
                   </span>
                   <div className="flex flex-wrap gap-1.5">
-                    {TNU_AREAS.map((item) => (
+                    {resolvedAreas.map((item) => (
                       <button
                         key={item}
                         type="button"

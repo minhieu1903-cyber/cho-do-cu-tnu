@@ -5,16 +5,20 @@ import { Product, ProductStatus, VALID_PRODUCT_STATUSES } from './product.entity
 import { Report } from './report.entity.js';
 import { User } from '../users/user.entity.js';
 import { Conversation } from '../chat/conversation.entity.js';
+import { Review } from '../reviews/review.entity.js';
 import { SupabaseService } from '../supabase/supabase.service.js';
 import { AiService } from '../ai/ai.service.js';
 import { ChatService } from '../chat/chat.service.js';
+import { ChatGateway } from '../chat/chat.gateway.js';
 import { ReviewsService, SellerRatingSummary } from '../reviews/reviews.service.js';
 import { INITIAL_PRODUCTS } from './products.seed.js';
 import {
+  maskPhone,
   parseShowPhone,
   resolveVisibleSellerPhone,
   VN_PHONE_REGEX,
 } from '../common/phone.util.js';
+import { CreateProductDto, UpdateProductDto } from './dto/product.dto.js';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -22,6 +26,12 @@ export type ProductWithSellerMeta = Product & {
   isSellerVerified: boolean;
   sellerRating?: SellerRatingSummary;
 };
+
+export interface ProductListResponse {
+  items: ProductWithSellerMeta[];
+  total: number;
+  totalActiveMarketCount: number;
+}
 
 @Injectable()
 export class ProductsService implements OnModuleInit {
@@ -34,9 +44,12 @@ export class ProductsService implements OnModuleInit {
     private readonly reportRepository: Repository<Report>,
     @InjectRepository(Conversation)
     private readonly conversationRepository: Repository<Conversation>,
+    @InjectRepository(Review)
+    private readonly reviewRepository: Repository<Review>,
     private readonly supabaseService: SupabaseService,
     private readonly aiService: AiService,
     private readonly chatService: ChatService,
+    private readonly chatGateway: ChatGateway,
     private readonly reviewsService: ReviewsService,
   ) {}
 
@@ -61,6 +74,13 @@ export class ProductsService implements OnModuleInit {
     };
   }
 
+  private maskSellerPhoneForList<T extends Product>(product: T): T {
+    return {
+      ...product,
+      sellerPhone: product.showPhone === true ? maskPhone(product.sellerPhone) : null,
+    };
+  }
+
   private async findRawById(id: string): Promise<Product> {
     const product = await this.productRepository.findOne({ where: { id } });
     if (!product) {
@@ -79,16 +99,20 @@ export class ProductsService implements OnModuleInit {
     }
   }
 
-  private async getVerifiedUserMap(userIds: (string | null | undefined)[]): Promise<Map<string, boolean>> {
+  private async getSellerMetaMap(
+    userIds: (string | null | undefined)[],
+  ): Promise<Map<string, { isVerified: boolean; isBanned: boolean }>> {
     const uniqueIds = Array.from(new Set(userIds.filter((id): id is string => Boolean(id))));
     if (uniqueIds.length === 0) {
       return new Map();
     }
     const users = await this.userRepository.find({
       where: { id: In(uniqueIds) },
-      select: ['id', 'isVerified'],
+      select: ['id', 'isVerified', 'isBanned'],
     });
-    return new Map(users.map((u) => [u.id, u.isVerified === true]));
+    return new Map(
+      users.map((u) => [u.id, { isVerified: u.isVerified === true, isBanned: u.isBanned === true }]),
+    );
   }
 
   async findAll(
@@ -99,7 +123,7 @@ export class ProductsService implements OnModuleInit {
       location?: string;
     },
     user?: any,
-  ): Promise<ProductWithSellerMeta[]> {
+  ): Promise<ProductListResponse> {
     const baseWhere: FindOptionsWhere<Product> = { moderationStatus: 'approved' };
 
     if (query?.category) {
@@ -130,10 +154,19 @@ export class ProductsService implements OnModuleInit {
       ];
     }
 
-    const products = await this.productRepository.find({
-      where: findConditions,
-      order: { createdAt: 'DESC' },
-    });
+    const [products, totalActiveMarketCount] = await Promise.all([
+      this.productRepository.find({
+        where: findConditions,
+        order: { createdAt: 'DESC' },
+      }),
+      this.productRepository
+        .createQueryBuilder('product')
+        .leftJoin('product.user', 'user')
+        .where('product.moderationStatus = :modStatus', { modStatus: 'approved' })
+        .andWhere('product.status != :soldStatus', { soldStatus: 'Đã bán' })
+        .andWhere('(user.id IS NULL OR user.isBanned = false)')
+        .getCount(),
+    ]);
 
     const filteredProducts = query?.search
       ? products.filter((p) => {
@@ -146,12 +179,22 @@ export class ProductsService implements OnModuleInit {
         })
       : products;
 
-    const verifiedMap = await this.getVerifiedUserMap(filteredProducts.map((p) => p.userId));
+    const sellerMetaMap = await this.getSellerMetaMap(filteredProducts.map((p) => p.userId));
 
-    return filteredProducts.map((product) => ({
-      ...this.applyPhonePrivacy(product, user),
-      isSellerVerified: product.userId ? verifiedMap.get(product.userId) === true : false,
-    }));
+    const items = filteredProducts
+      .filter((product) => !product.userId || sellerMetaMap.get(product.userId)?.isBanned !== true)
+      .map((product) => ({
+        ...this.maskSellerPhoneForList(product),
+        isSellerVerified: product.userId
+          ? sellerMetaMap.get(product.userId)?.isVerified === true
+          : false,
+      }));
+
+    return {
+      items,
+      total: items.length,
+      totalActiveMarketCount,
+    };
   }
 
   async findMine(userId: string): Promise<Product[]> {
@@ -185,10 +228,13 @@ export class ProductsService implements OnModuleInit {
       const [seller, ratingSummary] = await Promise.all([
         this.userRepository.findOne({
           where: { id: product.userId },
-          select: ['id', 'isVerified'],
+          select: ['id', 'isVerified', 'isBanned'],
         }),
         this.reviewsService.getRatingSummary(product.userId),
       ]);
+      if (seller?.isBanned === true) {
+        throw new NotFoundException('Sản phẩm không tồn tại hoặc đã bị ẩn');
+      }
       isSellerVerified = seller?.isVerified === true;
       sellerRating = ratingSummary;
     }
@@ -198,6 +244,20 @@ export class ProductsService implements OnModuleInit {
       isSellerVerified,
       sellerRating,
     };
+  }
+
+  async getAllProductsForAdmin(adminUser?: any): Promise<ProductWithSellerMeta[]> {
+    const products = await this.productRepository.find({
+      order: { createdAt: 'DESC' },
+    });
+    const sellerMetaMap = await this.getSellerMetaMap(products.map((p) => p.userId));
+    const viewer = adminUser || { role: 'admin' };
+    return products.map((product) => ({
+      ...this.applyPhonePrivacy(product, viewer),
+      isSellerVerified: product.userId
+        ? sellerMetaMap.get(product.userId)?.isVerified === true
+        : false,
+    }));
   }
 
   async getProductForAdmin(productId: string, adminUser?: any): Promise<Product> {
@@ -262,6 +322,9 @@ export class ProductsService implements OnModuleInit {
     if (String(product.userId) !== String(sellerId)) {
       throw new ForbiddenException('Bạn không có quyền chốt giao dịch sản phẩm này');
     }
+    if (product.moderationStatus !== 'approved') {
+      throw new BadRequestException('Không thể chốt giao dịch cho tin đăng chưa được duyệt hoặc đang bị ẩn');
+    }
 
     let resolvedBuyerId: string | null = null;
     if (typeof buyerId === 'string' && buyerId.trim().length > 0) {
@@ -306,19 +369,32 @@ export class ProductsService implements OnModuleInit {
     if (product.userId !== userId) {
       throw new ForbiddenException('Bạn không có quyền chỉnh sửa sản phẩm này');
     }
+    if (product.moderationStatus !== 'approved') {
+      throw new BadRequestException('Không thể thay đổi trạng thái tin đăng chưa được duyệt hoặc đang bị ẩn');
+    }
+    if (product.status === 'Đã bán' && status === 'Đang bán') {
+      const reviewCount = await this.reviewRepository.count({
+        where: { productId: product.id },
+      });
+      if (reviewCount > 0) {
+        throw new BadRequestException('Sản phẩm đã có đánh giá hoàn tất giao dịch, không thể mở bán lại');
+      }
+    }
     product.status = status;
     if (buyerId !== undefined) {
       product.buyerId = buyerId || null;
     } else if (status === 'Đang bán') {
       product.buyerId = null;
     }
-    return await this.productRepository.save(product);
+    const saved = await this.productRepository.save(product);
+    await this.chatService.notifyProductConversationsUpdated(saved.id);
+    return saved;
   }
 
   async updateProduct(
     id: string | number,
     userId: string | number,
-    dto: any,
+    dto: UpdateProductDto,
   ): Promise<Product> {
     const strId = String(id);
     const strUserId = String(userId);
@@ -333,6 +409,12 @@ export class ProductsService implements OnModuleInit {
     if (product.moderationStatus === 'hidden') {
       throw new ForbiddenException(
         'Tin đăng đang bị Quản trị viên ẩn, vui lòng sử dụng chức năng Kháng cáo thay vì chỉnh sửa',
+      );
+    }
+
+    if (product.moderationStatus === 'flagged') {
+      throw new ForbiddenException(
+        'Tin đăng đang chờ Quản trị viên kiểm duyệt, không thể chỉnh sửa',
       );
     }
 
@@ -395,7 +477,30 @@ export class ProductsService implements OnModuleInit {
       product.aiMetadata = this.parseAiMetadata(dto.aiMetadata);
     }
 
-    return await this.productRepository.save(product);
+    const saved = await this.productRepository.save(product);
+    if (saved.moderationStatus === 'flagged') {
+      this.chatGateway.emitModerationUpdated(saved.userId, {
+        type: 'product_flagged',
+        productId: saved.id,
+        title: saved.title,
+        reason: saved.moderationReason,
+      });
+    }
+    return saved;
+  }
+
+  private async closePendingReportsForDeletedProduct(productId: string): Promise<void> {
+    const pendingReports = await this.reportRepository.find({
+      where: { productId, status: 'pending' },
+    });
+    if (pendingReports.length === 0) return;
+    for (const report of pendingReports) {
+      report.status = 'resolved';
+      report.details = report.details
+        ? `${report.details}\n[Hệ thống] Tin đăng đã bị xóa`
+        : 'Tin đăng đã bị xóa';
+    }
+    await this.reportRepository.save(pendingReports);
   }
 
   async remove(id: string, userId: string): Promise<{ message: string }> {
@@ -403,14 +508,55 @@ export class ProductsService implements OnModuleInit {
     if (product.userId !== userId) {
       throw new ForbiddenException('Bạn không có quyền xóa sản phẩm này');
     }
+    const images = Array.isArray(product.images) ? [...product.images] : [];
+    await this.closePendingReportsForDeletedProduct(product.id);
     await this.productRepository.remove(product);
+    await this.supabaseService.deleteFilesByRefs(
+      images,
+      this.supabaseService.getDefaultProductBucket(),
+    );
     return { message: 'Xóa sản phẩm thành công' };
   }
 
+  async adminRemove(id: string): Promise<{ message: string }> {
+    const product = await this.findRawById(id);
+    const ownerId = product.userId;
+    const title = product.title;
+    const images = Array.isArray(product.images) ? [...product.images] : [];
+    await this.closePendingReportsForDeletedProduct(product.id);
+    await this.productRepository.remove(product);
+    await this.supabaseService.deleteFilesByRefs(
+      images,
+      this.supabaseService.getDefaultProductBucket(),
+    );
+    this.chatGateway.emitModerationUpdated(ownerId, {
+      type: 'product_deleted',
+      productId: id,
+      title,
+    });
+    return { message: 'Xóa tin đăng thành công' };
+  }
+
   async create(
-    createProductDto: any,
+    createProductDto: CreateProductDto,
     files?: Express.Multer.File[],
+    authUser?: { id?: string; fullName?: string; isBanned?: boolean; banReason?: string | null },
   ): Promise<Product> {
+    if (!authUser?.id) {
+      throw new ForbiddenException('Vui lòng đăng nhập để đăng tin sản phẩm');
+    }
+
+    const user = await this.userRepository.findOne({
+      where: { id: String(authUser.id) },
+      select: ['id', 'fullName', 'isBanned', 'banReason'],
+    });
+    if (!user) {
+      throw new ForbiddenException('Không tìm thấy tài khoản người dùng');
+    }
+    if (user.isBanned) {
+      throw new ForbiddenException('Tài khoản đã bị khóa do vi phạm quy chế');
+    }
+
     const priceNum = Number(createProductDto.price);
     if (isNaN(priceNum) || priceNum < 1000 || priceNum > 500000000) {
       throw new BadRequestException('Giá sản phẩm phải từ 1.000đ đến 500.000.000đ');
@@ -422,22 +568,6 @@ export class ProductsService implements OnModuleInit {
       throw new BadRequestException(
         'Số điện thoại người bán phải gồm đúng 10 chữ số và bắt đầu bằng số 0 khi bật hiển thị SĐT',
       );
-    }
-
-    if (createProductDto.isBanned) {
-      throw new ForbiddenException(
-        `Tài khoản của bạn đã bị khóa. Lý do: ${createProductDto.banReason || 'Vi phạm quy chế'}. Vui lòng liên hệ admin@tnu.edu.vn`,
-      );
-    }
-
-    let userId = createProductDto.userId || createProductDto.sellerId;
-    if (userId) {
-      const user = await this.userRepository.findOne({ where: { id: userId } });
-      if (user && user.isBanned) {
-        throw new ForbiddenException(
-          `Tài khoản của bạn đã bị khóa. Lý do: ${user.banReason || 'Vi phạm quy chế'}. Vui lòng liên hệ admin@tnu.edu.vn`,
-        );
-      }
     }
 
     let images: string[] = [];
@@ -462,54 +592,54 @@ export class ProductsService implements OnModuleInit {
       images = [...images, ...uploadedUrls];
     }
 
-    let sellerName = createProductDto.sellerName;
+    images = images
+      .filter((img): img is string => typeof img === 'string' && img.trim().length > 0)
+      .map((img) => img.trim());
 
-    if (!userId) {
-      const users = await this.userRepository.find({
-        order: { createdAt: 'ASC' },
-        take: 1,
-      });
-      const firstUser = users[0];
-      if (firstUser) {
-        if (firstUser.isBanned) {
-          throw new ForbiddenException(
-            `Tài khoản của bạn đã bị khóa. Lý do: ${firstUser.banReason || 'Vi phạm quy chế'}. Vui lòng liên hệ admin@tnu.edu.vn`,
-          );
-        }
-        userId = firstUser.id;
-        if (!sellerName) {
-          sellerName = firstUser.fullName;
-        }
-      }
+    if (images.length === 0) {
+      throw new BadRequestException('Vui lòng cung cấp ít nhất 1 hình ảnh hợp lệ cho sản phẩm');
     }
 
     const moderation = await this.aiService.moderateListing(
       createProductDto.title,
       createProductDto.description,
       createProductDto.category,
-      Number(createProductDto.price),
+      priceNum,
     );
 
     const parsedAiMetadata = this.parseAiMetadata(createProductDto.aiMetadata);
-    const initialStatus: ProductStatus = VALID_PRODUCT_STATUSES.includes(createProductDto.status)
-      ? createProductDto.status
-      : 'Đang bán';
 
     const newProduct = this.productRepository.create({
-      ...createProductDto,
-      price: Number(createProductDto.price),
+      title: createProductDto.title,
+      price: priceNum,
+      category: createProductDto.category,
+      condition: createProductDto.condition,
+      location: createProductDto.location,
+      campus: createProductDto.campus,
+      description: createProductDto.description,
       sellerPhone: trimmedPhone || null,
       showPhone,
       images,
-      userId,
-      sellerName: sellerName || 'Người bán',
-      status: initialStatus,
+      userId: user.id,
+      sellerName: user.fullName,
+      status: 'Đang bán',
+      appealStatus: 'none',
+      buyerId: null,
       aiMetadata: parsedAiMetadata,
       moderationStatus: moderation.status,
       moderationReason: moderation.reason,
     });
 
-    return (await this.productRepository.save(newProduct as any)) as Product;
+    const saved = (await this.productRepository.save(newProduct)) as Product;
+    if (saved.moderationStatus === 'flagged') {
+      this.chatGateway.emitModerationUpdated(saved.userId, {
+        type: 'product_flagged',
+        productId: saved.id,
+        title: saved.title,
+        reason: saved.moderationReason,
+      });
+    }
+    return saved;
   }
 
   private parseAiMetadata(raw: any): Record<string, any> | null {
@@ -552,11 +682,10 @@ export class ProductsService implements OnModuleInit {
         where: {
           productId: product.id,
           reporterId: reporterId,
-          status: 'pending',
         },
       });
       if (existingReport) {
-        throw new BadRequestException('Bạn đã gửi báo cáo cho sản phẩm này và đang chờ Quản trị viên xử lý');
+        throw new BadRequestException('Bạn đã gửi báo cáo cho sản phẩm này rồi');
       }
     }
 
@@ -583,12 +712,33 @@ export class ProductsService implements OnModuleInit {
     if (product.appealStatus === 'pending') {
       throw new BadRequestException('Tin này đã có kháng cáo đang chờ xử lý');
     }
-    if (!reason || reason.trim().length < 10) {
+    const trimmedReason = reason?.trim() || '';
+    if (trimmedReason.length < 10) {
       throw new BadRequestException('Lý do kháng cáo phải có ít nhất 10 ký tự');
     }
+
+    const currentAppealCount =
+      Number(product.aiMetadata?.appealCount || 0) || (product.appealedAt ? 1 : 0);
+    if (currentAppealCount >= 2) {
+      throw new BadRequestException('Bạn đã hết lượt kháng cáo cho tin đăng này (tối đa 2 lần)');
+    }
+
+    if (
+      product.appealStatus === 'rejected' &&
+      product.appealReason &&
+      product.appealReason.trim().toLowerCase() === trimmedReason.toLowerCase()
+    ) {
+      throw new BadRequestException('Lý do kháng cáo không được trùng với lần đã bị từ chối trước đó');
+    }
+
     product.appealStatus = 'pending';
-    product.appealReason = reason.trim();
+    product.appealReason = trimmedReason;
+    product.appealNote = null;
     product.appealedAt = new Date();
+    product.aiMetadata = {
+      ...(product.aiMetadata || {}),
+      appealCount: currentAppealCount + 1,
+    };
     return await this.productRepository.save(product);
   }
 
@@ -612,6 +762,17 @@ export class ProductsService implements OnModuleInit {
       product.appealNote = note || 'Kháng cáo không được chấp nhận do tin vi phạm quy chế.';
     }
     const saved = await this.productRepository.save(product);
+    if (action === 'approve') {
+      await this.chatService.notifyProductConversationsUpdated(saved.id);
+    }
+    this.chatGateway.emitModerationUpdated(saved.userId, {
+      type: 'appeal_resolved',
+      productId: saved.id,
+      action,
+      appealStatus: saved.appealStatus,
+      moderationStatus: saved.moderationStatus,
+      note: saved.appealNote,
+    });
     return this.applyPhonePrivacy(saved, adminUser || { role: 'admin' });
   }
 
@@ -674,16 +835,34 @@ export class ProductsService implements OnModuleInit {
       throw new NotFoundException(`Không tìm thấy sản phẩm với ID: ${productId}`);
     }
     product.moderationStatus = status;
-    if (reason !== undefined) {
+    if (status === 'approved') {
+      product.moderationReason = null;
+      if (product.appealStatus === 'pending') {
+        product.appealStatus = 'approved';
+      }
+    } else if (reason !== undefined) {
       product.moderationReason = reason;
     }
     const saved = await this.productRepository.save(product);
+
+    if (status === 'hidden' || status === 'approved') {
+      await this.chatService.notifyProductConversationsUpdated(saved.id);
+    }
+
+    this.chatGateway.emitModerationUpdated(saved.userId, {
+      type: 'product_moderated',
+      productId: saved.id,
+      title: saved.title,
+      moderationStatus: saved.moderationStatus,
+      reason: saved.moderationReason,
+    });
+
     return this.applyPhonePrivacy(saved, adminUser || { role: 'admin' });
   }
 
   async resolveReport(
     reportId: string,
-    action: 'hide_product' | 'dismiss',
+    action: 'hide_product' | 'dismiss' | 'reopen',
   ): Promise<Report> {
     const report = await this.reportRepository.findOne({ where: { id: reportId } });
     if (!report) {
@@ -696,10 +875,29 @@ export class ProductsService implements OnModuleInit {
         product.moderationStatus = 'hidden';
         product.moderationReason = report.reason || 'Bị ẩn do vi phạm quy định cộng đồng / báo cáo';
         await this.productRepository.save(product);
+        await this.chatService.notifyProductConversationsUpdated(product.id);
+        this.chatGateway.emitModerationUpdated(product.userId, {
+          type: 'product_moderated',
+          productId: product.id,
+          title: product.title,
+          moderationStatus: 'hidden',
+          reason: product.moderationReason,
+        });
       }
       report.status = 'resolved';
+      const savedReport = await this.reportRepository.save(report);
+      await this.reportRepository.update(
+        { productId: report.productId, status: 'pending' },
+        { status: 'resolved' },
+      );
+      return savedReport;
     } else if (action === 'dismiss') {
       report.status = 'dismissed';
+    } else if (action === 'reopen') {
+      if (report.status !== 'dismissed') {
+        throw new BadRequestException('Chỉ có thể mở lại báo cáo đã bỏ qua');
+      }
+      report.status = 'pending';
     }
 
     return await this.reportRepository.save(report);

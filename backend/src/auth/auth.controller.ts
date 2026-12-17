@@ -1,9 +1,17 @@
-import { Controller, Post, Get, Patch, Body, Param, Query, UseGuards, Req, UploadedFile, UseInterceptors, BadRequestException } from '@nestjs/common';
+import { Controller, Post, Get, Patch, Body, Param, Query, UseGuards, Req, UploadedFile, UseInterceptors, BadRequestException, ParseUUIDPipe } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { AuthService } from './auth.service.js';
 import { JwtAuthGuard } from './jwt-auth.guard.js';
 import { AdminGuard } from './admin.guard.js';
+import { StudentOnlyGuard } from './student-only.guard.js';
 import { AiRateLimitGuard } from '../ai/ai-rate-limit.guard.js';
+import {
+  RegisterDto,
+  LoginDto,
+  UpdateProfileDto,
+  SetBanStatusDto,
+  ReviewVerificationDto,
+} from './dto/auth.dto.js';
 
 @Controller('auth')
 export class AuthController {
@@ -22,34 +30,19 @@ export class AuthController {
     }),
   )
   async register(
-    @Body()
-    body: {
-      email: string;
-      password: string;
-      fullName: string;
-      phone?: string;
-      university?: string;
-      area?: string;
-      studentId?: string;
-    },
+    @Body() body: RegisterDto,
     @UploadedFile() file?: Express.Multer.File,
   ) {
     return this.authService.register(body, file);
   }
 
   @Post('login')
-  async login(
-    @Body()
-    body: {
-      email: string;
-      password: string;
-    },
-  ) {
+  async login(@Body() body: LoginDto) {
     return this.authService.login(body);
   }
 
   @Post('verify-student')
-  @UseGuards(JwtAuthGuard, AiRateLimitGuard)
+  @UseGuards(JwtAuthGuard, StudentOnlyGuard, AiRateLimitGuard)
   @UseInterceptors(
     FileInterceptor('studentCard', {
       limits: { fileSize: 5 * 1024 * 1024 },
@@ -89,13 +82,7 @@ export class AuthController {
   )
   async updateProfile(
     @Req() req: any,
-    @Body()
-    body: {
-      fullName?: string;
-      phone?: string;
-      university?: string;
-      area?: string;
-    },
+    @Body() body: UpdateProfileDto,
     @UploadedFile() file?: Express.Multer.File,
   ) {
     return this.authService.updateProfile(req.user.id, body, file);
@@ -110,12 +97,12 @@ export class AuthController {
   @Patch('admin/users/:id/ban')
   @UseGuards(JwtAuthGuard, AdminGuard)
   async setUserBanStatus(
-    @Param('id') id: string,
-    @Body() body: { isBanned: boolean; banReason?: string },
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() body: SetBanStatusDto,
     @Req() req: any,
   ) {
     return this.authService.setUserBanStatus(
-      isNaN(Number(id)) ? id : Number(id),
+      id,
       req.user.id,
       body.isBanned,
       body.banReason,
@@ -131,15 +118,8 @@ export class AuthController {
   @Patch('admin/verifications/:id')
   @UseGuards(JwtAuthGuard, AdminGuard)
   async reviewVerification(
-    @Param('id') id: string,
-    @Body()
-    body: {
-      status: 'approved' | 'rejected';
-      adminNote?: string;
-      reason?: string;
-      studentId?: string;
-      university?: string;
-    },
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() body: ReviewVerificationDto,
   ) {
     return this.authService.reviewVerification(id, body);
   }

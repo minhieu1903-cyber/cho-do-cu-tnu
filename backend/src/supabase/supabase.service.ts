@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 
@@ -21,6 +21,97 @@ export class SupabaseService {
 
   getClient(): SupabaseClient {
     return this.supabase;
+  }
+
+  getDefaultProductBucket(): string {
+    return this.defaultProductBucket;
+  }
+
+  getStudentCardsBucket(): string {
+    return this.studentCardsBucket;
+  }
+
+  async deleteFiles(bucket: string, paths: string[]): Promise<void> {
+    if (!bucket || !Array.isArray(paths) || paths.length === 0) return;
+    const cleanPaths = Array.from(
+      new Set(
+        paths
+          .filter((p): p is string => typeof p === 'string')
+          .map((p) => p.trim().replace(/^\/+/, ''))
+          .filter(Boolean),
+      ),
+    );
+    if (cleanPaths.length === 0) return;
+
+    try {
+      const { error } = await this.supabase.storage.from(bucket).remove(cleanPaths);
+      if (error) {
+        this.logger.warn(
+          `Không thể xóa ${cleanPaths.length} file trong bucket '${bucket}': ${error.message}`,
+        );
+      }
+    } catch (err: any) {
+      this.logger.warn(
+        `Lỗi ngoại lệ khi xóa ${cleanPaths.length} file trong bucket '${bucket}': ${err?.message || err}`,
+      );
+    }
+  }
+
+  extractStorageRef(
+    ref?: string | null,
+    defaultBucket?: string,
+  ): { bucket: string; path: string } | null {
+    if (!ref || typeof ref !== 'string') return null;
+    const trimmed = ref.trim();
+    if (!trimmed) return null;
+
+    if (/^https?:\/\//i.test(trimmed)) {
+      try {
+        const parsed = new URL(trimmed);
+        const match = parsed.pathname.match(/\/storage\/v1\/object\/(?:public|sign|authenticated)\/([^/]+)\/(.+)$/);
+        if (match && match[1] && match[2]) {
+          return {
+            bucket: decodeURIComponent(match[1]),
+            path: decodeURIComponent(match[2]).replace(/^\/+/, ''),
+          };
+        }
+      } catch {
+        return null;
+      }
+      return null;
+    }
+
+    const colonIndex = trimmed.indexOf(':');
+    if (colonIndex > 0) {
+      const bucket = trimmed.slice(0, colonIndex).trim();
+      const path = trimmed.slice(colonIndex + 1).trim().replace(/^\/+/, '');
+      if (bucket && path) {
+        return { bucket, path };
+      }
+    }
+
+    if (defaultBucket) {
+      return { bucket: defaultBucket, path: trimmed.replace(/^\/+/, '') };
+    }
+    return null;
+  }
+
+  async deleteFilesByRefs(
+    refs: (string | null | undefined)[],
+    defaultBucket?: string,
+  ): Promise<void> {
+    if (!Array.isArray(refs) || refs.length === 0) return;
+    const grouped = new Map<string, string[]>();
+    for (const ref of refs) {
+      const parsed = this.extractStorageRef(ref, defaultBucket);
+      if (!parsed) continue;
+      const list = grouped.get(parsed.bucket) || [];
+      list.push(parsed.path);
+      grouped.set(parsed.bucket, list);
+    }
+    await Promise.all(
+      Array.from(grouped.entries()).map(([bucket, paths]) => this.deleteFiles(bucket, paths)),
+    );
   }
 
   async uploadFile(bucket: string, path: string, fileBuffer: Buffer, contentType: string): Promise<string> {
@@ -78,22 +169,12 @@ export class SupabaseService {
       return `${this.studentCardsBucket}:${data.path}`;
     }
 
-    // Fallback về bucket mặc định (product-images) nếu chưa tạo bucket student-cards riêng
-    this.logger.warn(
-      `Không thể upload vào bucket '${this.studentCardsBucket}' (${error?.message || 'unknown'}), chuyển sang fallback bucket '${this.defaultProductBucket}'.`,
+    this.logger.error(
+      `Không thể upload ảnh thẻ sinh viên vào bucket private '${this.studentCardsBucket}': ${error?.message || 'unknown'}`,
     );
-    const fallbackPath = `student-cards/${fileName}`;
-    const { data: fallbackData, error: fallbackError } = await this.supabase.storage
-      .from(this.defaultProductBucket)
-      .upload(fallbackPath, buffer, { contentType, upsert: true });
-
-    if (fallbackError || !fallbackData?.path) {
-      throw new Error(
-        `Supabase student card upload error: ${fallbackError?.message || error?.message || 'Upload failed'}`,
-      );
-    }
-
-    return `${this.defaultProductBucket}:${fallbackData.path}`;
+    throw new ServiceUnavailableException(
+      'Hệ thống lưu trữ thẻ sinh viên đang gián đoạn, vui lòng thử lại sau',
+    );
   }
 
   async uploadStudentCard(file: Express.Multer.File): Promise<string> {
@@ -155,20 +236,12 @@ export class SupabaseService {
       return signedUrl;
     }
 
-    // Nếu không tạo được Signed URL ở bucket ưu tiên, thử bucket fallback rồi fallback về public URL
-    if (bucket !== this.defaultProductBucket) {
-      const fallbackSigned = await this.createSignedUrl(
-        this.defaultProductBucket,
-        objectPath,
-        expiresInSeconds,
-      );
-      if (fallbackSigned) {
-        return fallbackSigned;
-      }
-    }
-
-    const { data: publicUrlData } = this.supabase.storage.from(bucket).getPublicUrl(objectPath);
-    return publicUrlData?.publicUrl || null;
+    this.logger.error(
+      `Không thể tạo Signed URL cho ảnh thẻ sinh viên '${bucket}/${objectPath}' từ bucket private.`,
+    );
+    throw new ServiceUnavailableException(
+      'Hệ thống lưu trữ thẻ sinh viên đang gián đoạn, vui lòng thử lại sau',
+    );
   }
 
   async uploadAvatar(userId: string, file: Express.Multer.File): Promise<string> {

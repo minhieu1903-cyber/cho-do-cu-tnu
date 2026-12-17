@@ -391,7 +391,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
     }
     try {
       setReportSubmitting(true);
-      const res = await fetch(`${API_URL}/api/products/${product.id}/report`, {
+      const res = await fetch(`${API_URL}/api/products/${activeProduct.id}/report`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -425,9 +425,9 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
         <div className="flex items-center justify-between px-5 sm:px-6 py-3.5 border-b border-slate-200/80 bg-white">
           <div className="flex items-center gap-2 min-w-0">
             <span className="bg-emerald-50 text-emerald-700 border border-emerald-200/80 text-xs font-medium px-2.5 py-0.5 rounded-full truncate">
-              {product.category}
+              {activeProduct.category}
             </span>
-            <span className="text-xs text-slate-400 font-medium tabular-nums truncate">Mã: {product.id}</span>
+            <span className="text-xs text-slate-400 font-medium tabular-nums truncate">Mã: {activeProduct.id}</span>
           </div>
           <button
             onClick={onClose}
@@ -445,7 +445,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
               <div className="relative aspect-[4/3] rounded-2xl overflow-hidden bg-slate-100 border border-slate-200 group">
                 <img
                   src={images[safeImageIndex] || fallbackImage}
-                  alt={`${product.title} - ảnh ${safeImageIndex + 1}`}
+                  alt={`${activeProduct.title} - ảnh ${safeImageIndex + 1}`}
                   className="w-full h-full object-cover"
                 />
                 {images.length > 1 && (
@@ -512,25 +512,25 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
             <div className="space-y-4">
               <div>
                 <div className="flex items-center justify-between gap-2 mb-2">
-                  <span className={`text-2xl font-bold tabular-nums ${product.status === 'Đã bán' ? 'text-slate-400 line-through' : 'text-emerald-700'}`}>
-                    {formatPrice(product.price)}
+                  <span className={`text-2xl font-bold tabular-nums ${activeProduct.status === 'Đã bán' ? 'text-slate-400 line-through' : 'text-emerald-700'}`}>
+                    {formatPrice(activeProduct.price)}
                   </span>
-                  <span className={`text-xs font-medium px-2.5 py-0.5 rounded-lg border shrink-0 ${getProductStatusBadgeClass(product.status)}`}>
-                    {product.status}
+                  <span className={`text-xs font-medium px-2.5 py-0.5 rounded-lg border shrink-0 ${getProductStatusBadgeClass(activeProduct.status)}`}>
+                    {activeProduct.status}
                   </span>
                 </div>
-                {product.status === 'Đã giữ chỗ' && (
+                {activeProduct.status === 'Đã giữ chỗ' && (
                   <div className="mb-2 px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-medium">
                     Sản phẩm hiện đang được người bán giữ chỗ cho khách hẹn trước.
                   </div>
                 )}
-                {product.status === 'Đã bán' && (
+                {activeProduct.status === 'Đã bán' && (
                   <div className="mb-2 px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-300 text-slate-700 text-xs font-medium">
                     Sản phẩm này đã được bán.
                   </div>
                 )}
                 <h2 className="text-xl font-bold text-slate-900 leading-snug break-words">
-                  {product.title}
+                  {activeProduct.title}
                 </h2>
               </div>
 
@@ -728,7 +728,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                         );
                       }
                       const { googleUrl, chototUrl } = buildQuickMarketSearchUrls(
-                        activeProduct.title || product.title,
+                        activeProduct.title,
                       );
                       return (
                         <div className="pt-1.5 mt-1 border-t border-sky-200/70 space-y-1.5">
@@ -777,13 +777,13 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
               <div className="grid grid-cols-2 gap-3 text-xs">
                 <div className="bg-slate-50 p-3 rounded-xl border border-slate-100">
                   <span className="text-slate-400 block mb-0.5">Tình trạng</span>
-                  <span className="font-semibold text-slate-800">{product.condition}</span>
+                  <span className="font-semibold text-slate-800">{activeProduct.condition}</span>
                 </div>
                 <div className="bg-slate-50 p-3 rounded-xl border border-slate-100">
                   <span className="text-slate-400 block mb-0.5">Ngày đăng</span>
                   <span className="font-semibold text-slate-800 flex items-center gap-1">
                     <Calendar className="w-3.5 h-3.5 text-emerald-600" />
-                    {new Date(product.createdAt).toLocaleDateString('vi-VN')}
+                    {new Date(activeProduct.createdAt).toLocaleDateString('vi-VN')}
                   </span>
                 </div>
               </div>
@@ -792,11 +792,11 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
               <div className="space-y-2 text-xs text-slate-600 bg-slate-50 p-3.5 rounded-xl border border-slate-100">
                 <div className="flex items-center gap-2 font-semibold text-emerald-900">
                   <GraduationCap className="w-4 h-4 text-emerald-600" />
-                  <span>Cơ sở Đại học Thái Nguyên: {formatCampus(product.campus)}</span>
+                  <span>Cơ sở Đại học Thái Nguyên: {formatCampus(activeProduct.campus)}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <MapPin className="w-4 h-4 text-slate-400 shrink-0" />
-                  <span>{product.location}</span>
+                  <span>{activeProduct.location}</span>
                 </div>
               </div>
 
@@ -806,7 +806,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                   Mô tả chi tiết
                 </h4>
                 <p className="text-sm text-slate-700 leading-relaxed bg-slate-50 p-3.5 rounded-xl border border-slate-100 break-words whitespace-pre-line">
-                  {product.description}
+                  {activeProduct.description}
                 </p>
               </div>
 
@@ -1319,17 +1319,19 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                 </p>
 
                 <div className="flex items-center gap-2.5">
-                  <button
-                    onClick={(e) => onToggleFavorite(activeProduct, e)}
-                    className={`p-3 rounded-xl border transition-colors flex items-center justify-center shrink-0 ${
-                      isFavorite
-                        ? 'bg-red-50 border-red-200 text-red-500'
-                        : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
-                    }`}
-                    title={isFavorite ? 'Bỏ yêu thích' : 'Lưu yêu thích'}
-                  >
-                    <Heart className={`w-5 h-5 ${isFavorite ? 'fill-current' : ''}`} />
-                  </button>
+                  {!isOwner && !isAdmin && (
+                    <button
+                      onClick={(e) => onToggleFavorite(activeProduct, e)}
+                      className={`p-3 rounded-xl border transition-colors flex items-center justify-center shrink-0 ${
+                        isFavorite
+                          ? 'bg-red-50 border-red-200 text-red-500'
+                          : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                      }`}
+                      title={isFavorite ? 'Bỏ yêu thích' : 'Lưu yêu thích'}
+                    >
+                      <Heart className={`w-5 h-5 ${isFavorite ? 'fill-current' : ''}`} />
+                    </button>
+                  )}
 
                   {isOwner ? (
                     <div className="flex-1 text-center text-xs font-semibold text-slate-500 bg-slate-100 border border-slate-200 py-3 px-4 rounded-xl">

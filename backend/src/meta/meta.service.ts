@@ -1,6 +1,7 @@
 import {
   Injectable,
   BadRequestException,
+  ConflictException,
   NotFoundException,
   OnModuleInit,
 } from '@nestjs/common';
@@ -139,6 +140,7 @@ export class MetaService implements OnModuleInit {
     },
   ): Promise<Category> {
     const category = await this.getCategoryById(id);
+    const oldName = category.name;
 
     if (dto.name !== undefined) {
       const trimmedName = dto.name.trim();
@@ -173,11 +175,25 @@ export class MetaService implements OnModuleInit {
       category.isActive = Boolean(dto.isActive);
     }
 
+    if (category.name !== oldName) {
+      return this.categoryRepository.manager.transaction(async (manager) => {
+        const saved = await manager.save(Category, category);
+        await manager.update(Product, { category: oldName }, { category: category.name });
+        return saved;
+      });
+    }
+
     return this.categoryRepository.save(category);
   }
 
   async deleteCategory(id: string): Promise<{ message: string; id: string }> {
     const category = await this.getCategoryById(id);
+    const productCount = await this.productRepository.count({
+      where: { category: category.name },
+    });
+    if (productCount > 0) {
+      throw new ConflictException('Đang có dữ liệu sử dụng, vui lòng chọn Ẩn thay vì Xóa');
+    }
     await this.categoryRepository.remove(category);
     return { message: 'Xóa danh mục thành công', id };
   }
@@ -243,6 +259,8 @@ export class MetaService implements OnModuleInit {
     },
   ): Promise<Campus> {
     const campus = await this.getCampusById(id);
+    const oldName = campus.name;
+    const oldType = campus.type;
 
     if (dto.name !== undefined) {
       const trimmedName = dto.name.trim();
@@ -273,11 +291,41 @@ export class MetaService implements OnModuleInit {
       campus.isActive = Boolean(dto.isActive);
     }
 
+    if (campus.name !== oldName) {
+      return this.campusRepository.manager.transaction(async (manager) => {
+        const saved = await manager.save(Campus, campus);
+        await manager.update(Product, { campus: oldName }, { campus: campus.name });
+        await manager.update(User, { university: oldName }, { university: campus.name });
+        if (oldType === 'area' || campus.type === 'area') {
+          await manager.update(Product, { location: oldName }, { location: campus.name });
+          await manager.update(User, { area: oldName }, { area: campus.name });
+        }
+        return saved;
+      });
+    }
+
     return this.campusRepository.save(campus);
   }
 
   async deleteCampus(id: string): Promise<{ message: string; id: string }> {
     const campus = await this.getCampusById(id);
+    const [productCount, userCount] = await Promise.all([
+      this.productRepository.count({
+        where:
+          campus.type === 'area'
+            ? [{ campus: campus.name }, { location: campus.name }]
+            : { campus: campus.name },
+      }),
+      this.userRepository.count({
+        where:
+          campus.type === 'area'
+            ? [{ university: campus.name }, { area: campus.name }]
+            : { university: campus.name },
+      }),
+    ]);
+    if (productCount + userCount > 0) {
+      throw new ConflictException('Đang có dữ liệu sử dụng, vui lòng chọn Ẩn thay vì Xóa');
+    }
     await this.campusRepository.remove(campus);
     return { message: 'Xóa trường/khu vực thành công', id };
   }
@@ -348,6 +396,7 @@ export class MetaService implements OnModuleInit {
       bannedUsers,
       pendingVerifications,
       totalProducts,
+      activeApprovedProducts,
       pendingReports,
       pendingAppeals,
       rawByStatus,
@@ -356,17 +405,25 @@ export class MetaService implements OnModuleInit {
       rawByCampus,
       rawLast7Days,
     ] = await Promise.all([
-      this.userRepository.count(),
-      this.userRepository.count({ where: { isVerified: true } }),
-      this.userRepository.count({ where: { isBanned: true } }),
+      this.userRepository.count({ where: { role: 'student' } }),
+      this.userRepository.count({ where: { role: 'student', isVerified: true } }),
+      this.userRepository.count({ where: { role: 'student', isBanned: true } }),
       this.verificationRepository.count({ where: { status: 'pending' } }),
       this.productRepository.count(),
+      this.productRepository
+        .createQueryBuilder('product')
+        .leftJoin('product.user', 'user')
+        .where('product.moderationStatus = :modStatus', { modStatus: 'approved' })
+        .andWhere('product.status != :soldStatus', { soldStatus: 'Đã bán' })
+        .andWhere('(user.id IS NULL OR user.isBanned = false)')
+        .getCount(),
       this.reportRepository.count({ where: { status: 'pending' } }),
       this.productRepository.count({ where: { appealStatus: 'pending' } }),
       this.productRepository
         .createQueryBuilder('product')
         .select('product.status', 'status')
         .addSelect('COUNT(*)', 'count')
+        .where('product.moderationStatus = :modStatus', { modStatus: 'approved' })
         .groupBy('product.status')
         .getRawMany<{ status: string; count: string }>(),
       this.productRepository
@@ -379,6 +436,7 @@ export class MetaService implements OnModuleInit {
         .createQueryBuilder('product')
         .select('product.category', 'category')
         .addSelect('COUNT(*)', 'count')
+        .where('product.moderationStatus = :modStatus', { modStatus: 'approved' })
         .groupBy('product.category')
         .orderBy('COUNT(*)', 'DESC')
         .getRawMany<{ category: string; count: string }>(),
@@ -386,6 +444,7 @@ export class MetaService implements OnModuleInit {
         .createQueryBuilder('product')
         .select('product.campus', 'campus')
         .addSelect('COUNT(*)', 'count')
+        .where('product.moderationStatus = :modStatus', { modStatus: 'approved' })
         .groupBy('product.campus')
         .orderBy('COUNT(*)', 'DESC')
         .getRawMany<{ campus: string; count: string }>(),
@@ -397,6 +456,7 @@ export class MetaService implements OnModuleInit {
         )
         .addSelect('COUNT(*)', 'count')
         .where('product.createdAt >= :since', { since: sevenDaysAgo })
+        .andWhere('product.moderationStatus = :modStatus', { modStatus: 'approved' })
         .groupBy(
           "TO_CHAR(product.createdAt AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM-DD')",
         )
@@ -453,6 +513,7 @@ export class MetaService implements OnModuleInit {
         bannedUsers,
         pendingVerifications,
         totalProducts,
+        activeApprovedProducts,
         pendingReports,
         pendingAppeals,
       },

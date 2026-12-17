@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import { ConfigModule, ConfigService } from '@nestjs/config';
@@ -9,11 +9,13 @@ import { JwtStrategy } from './jwt.strategy.js';
 import { JwtAuthGuard } from './jwt-auth.guard.js';
 import { OptionalJwtAuthGuard } from './optional-jwt-auth.guard.js';
 import { AdminGuard } from './admin.guard.js';
+import { StudentOnlyGuard } from './student-only.guard.js';
 import { User } from '../users/user.entity.js';
 import { StudentVerification } from './student-verification.entity.js';
 import { Review } from '../reviews/review.entity.js';
 import { SupabaseModule } from '../supabase/supabase.module.js';
 import { AiModule } from '../ai/ai.module.js';
+import { ChatModule } from '../chat/chat.module.js';
 
 @Module({
   imports: [
@@ -32,9 +34,10 @@ import { AiModule } from '../ai/ai.module.js';
     TypeOrmModule.forFeature([User, StudentVerification, Review]),
     SupabaseModule,
     AiModule,
+    forwardRef(() => ChatModule),
   ],
   controllers: [AuthController],
-  providers: [AuthService, JwtStrategy, JwtAuthGuard, OptionalJwtAuthGuard, AdminGuard],
-  exports: [AuthService, JwtModule, JwtStrategy, PassportModule, JwtAuthGuard, OptionalJwtAuthGuard, AdminGuard],
+  providers: [AuthService, JwtStrategy, JwtAuthGuard, OptionalJwtAuthGuard, AdminGuard, StudentOnlyGuard],
+  exports: [AuthService, JwtModule, JwtStrategy, PassportModule, JwtAuthGuard, OptionalJwtAuthGuard, AdminGuard, StudentOnlyGuard],
 })
 export class AuthModule {}

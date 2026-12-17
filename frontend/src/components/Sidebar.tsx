@@ -109,7 +109,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       badgeTone: 'danger' as const,
       tooltipSuffix: '',
       onClick: onOpenChatModal,
-      visible: true,
+      visible: !isAdmin,
     },
     {
       id: 'favorites' as const,
@@ -119,7 +119,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       badgeTone: 'emerald' as const,
       tooltipSuffix: '',
       onClick: onSelectFavorites,
-      visible: true,
+      visible: !isAdmin,
     },
     {
       id: 'my-listings' as const,

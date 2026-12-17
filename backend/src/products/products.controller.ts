@@ -1,11 +1,23 @@
-import { Controller, Get, Post, Patch, Delete, Body, Param, Query, Req, UseGuards, UploadedFiles, UseInterceptors, BadRequestException, ForbiddenException } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Delete, Body, Param, Query, Req, UseGuards, UploadedFiles, UseInterceptors, BadRequestException, ForbiddenException, ParseUUIDPipe } from '@nestjs/common';
 import { FilesInterceptor } from '@nestjs/platform-express';
-import { ProductsService, ProductWithSellerMeta } from './products.service.js';
-import { Product, ProductStatus } from './product.entity.js';
+import { ProductsService, ProductWithSellerMeta, ProductListResponse } from './products.service.js';
+import { Product } from './product.entity.js';
 import { Report } from './report.entity.js';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import { OptionalJwtAuthGuard } from '../auth/optional-jwt-auth.guard.js';
 import { AdminGuard } from '../auth/admin.guard.js';
+import { StudentOnlyGuard } from '../auth/student-only.guard.js';
+import {
+  CreateProductDto,
+  UpdateProductDto,
+  CreateReportDto,
+  SubmitAppealDto,
+  UpdateProductStatusDto,
+  CompleteTransactionDto,
+  ModerateProductDto,
+  ResolveAppealDto,
+  ResolveReportDto,
+} from './dto/product.dto.js';
 
 @Controller('products')
 export class ProductsController {
@@ -19,7 +31,7 @@ export class ProductsController {
     @Query('search') search?: string,
     @Query('campus') campus?: string,
     @Query('location') location?: string,
-  ): Promise<ProductWithSellerMeta[]> {
+  ): Promise<ProductListResponse> {
     return await this.productsService.findAll({ category, search, campus, location }, req.user);
   }
 
@@ -36,17 +48,23 @@ export class ProductsController {
     return await this.productsService.getModerationDashboard(req.user);
   }
 
+  @Get('admin/all')
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  async getAllProductsForAdmin(@Req() req: any): Promise<ProductWithSellerMeta[]> {
+    return await this.productsService.getAllProductsForAdmin(req.user);
+  }
+
   @Get('admin/products/:id')
   @UseGuards(JwtAuthGuard, AdminGuard)
-  async getProductForAdmin(@Param('id') id: string, @Req() req: any): Promise<Product> {
+  async getProductForAdmin(@Param('id', new ParseUUIDPipe()) id: string, @Req() req: any): Promise<Product> {
     return await this.productsService.getProductForAdmin(id, req.user);
   }
 
   @Patch('admin/:id/moderate')
   @UseGuards(JwtAuthGuard, AdminGuard)
   async moderateProduct(
-    @Param('id') id: string,
-    @Body() body: { status: 'approved' | 'hidden'; reason?: string },
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() body: ModerateProductDto,
     @Req() req: any,
   ): Promise<Product> {
     return await this.productsService.moderateProduct(id, body.status, body.reason, req.user);
@@ -55,8 +73,8 @@ export class ProductsController {
   @Patch('admin/:id/appeal')
   @UseGuards(JwtAuthGuard, AdminGuard)
   async resolveAppeal(
-    @Param('id') id: string,
-    @Body() body: { action: 'approve' | 'reject'; note?: string },
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() body: ResolveAppealDto,
     @Req() req: any,
   ): Promise<Product> {
     return await this.productsService.resolveAppeal(id, body.action, body.note, req.user);
@@ -65,23 +83,29 @@ export class ProductsController {
   @Patch('admin/reports/:reportId')
   @UseGuards(JwtAuthGuard, AdminGuard)
   async resolveReport(
-    @Param('reportId') reportId: string,
-    @Body() body: { action: 'hide_product' | 'dismiss' },
+    @Param('reportId', new ParseUUIDPipe()) reportId: string,
+    @Body() body: ResolveReportDto,
   ): Promise<Report> {
     return await this.productsService.resolveReport(reportId, body.action);
   }
 
+  @Delete('admin/:id')
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  async adminRemove(@Param('id', new ParseUUIDPipe()) id: string): Promise<{ message: string }> {
+    return await this.productsService.adminRemove(id);
+  }
+
   @Get(':id')
   @UseGuards(OptionalJwtAuthGuard)
-  async findOne(@Param('id') id: string, @Req() req: any): Promise<ProductWithSellerMeta> {
+  async findOne(@Param('id', new ParseUUIDPipe()) id: string, @Req() req: any): Promise<ProductWithSellerMeta> {
     return await this.productsService.findOne(id, req.user);
   }
 
   @Post(':id/report')
   @UseGuards(JwtAuthGuard)
   async createReport(
-    @Param('id') id: string,
-    @Body() body: { reason: string; details?: string; reporterName?: string },
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() body: CreateReportDto,
     @Req() req: any,
   ): Promise<Report> {
     const user = req.user;
@@ -96,8 +120,8 @@ export class ProductsController {
   @Post(':id/appeal')
   @UseGuards(JwtAuthGuard)
   async submitAppeal(
-    @Param('id') id: string,
-    @Body() body: { reason: string },
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() body: SubmitAppealDto,
     @Req() req: any,
   ): Promise<Product> {
     const userId = req.user.id;
@@ -106,15 +130,15 @@ export class ProductsController {
 
   @Get(':id/buyers')
   @UseGuards(JwtAuthGuard)
-  async getPotentialBuyers(@Param('id') id: string, @Req() req: any) {
+  async getPotentialBuyers(@Param('id', new ParseUUIDPipe()) id: string, @Req() req: any) {
     return await this.productsService.getPotentialBuyers(id, req.user.id);
   }
 
   @Patch(':id/complete')
   @UseGuards(JwtAuthGuard)
   async completeTransaction(
-    @Param('id') id: string,
-    @Body() body: { buyerId?: string },
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() body: CompleteTransactionDto,
     @Req() req: any,
   ): Promise<Product> {
     if (req.user?.isBanned) {
@@ -126,8 +150,8 @@ export class ProductsController {
   @Patch(':id/status')
   @UseGuards(JwtAuthGuard)
   async updateStatus(
-    @Param('id') id: string,
-    @Body() body: { status: ProductStatus; buyerId?: string | null },
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() body: UpdateProductStatusDto,
     @Req() req: any,
   ): Promise<Product> {
     if (req.user?.isBanned) {
@@ -140,8 +164,8 @@ export class ProductsController {
   @Patch(':id')
   @UseGuards(JwtAuthGuard)
   async updateProduct(
-    @Param('id') id: string,
-    @Body() body: any,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() body: UpdateProductDto,
     @Req() req: any,
   ): Promise<Product> {
     if (req.user?.isBanned) {
@@ -153,13 +177,13 @@ export class ProductsController {
 
   @Delete(':id')
   @UseGuards(JwtAuthGuard)
-  async remove(@Param('id') id: string, @Req() req: any): Promise<{ message: string }> {
+  async remove(@Param('id', new ParseUUIDPipe()) id: string, @Req() req: any): Promise<{ message: string }> {
     const userId = req.user.id;
     return await this.productsService.remove(id, userId);
   }
 
   @Post()
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, StudentOnlyGuard)
   @UseInterceptors(
     FilesInterceptor('images', 10, {
       limits: { fileSize: 5 * 1024 * 1024 },
@@ -174,8 +198,7 @@ export class ProductsController {
   async create(
     @Req() req: any,
     @UploadedFiles() files: Express.Multer.File[],
-    @Body()
-    createProductDto: any,
+    @Body() createProductDto: CreateProductDto,
   ): Promise<Product> {
     const user = req.user;
     if (user?.isBanned) {
@@ -183,14 +206,6 @@ export class ProductsController {
         `Tài khoản của bạn đã bị khóa. Lý do: ${user.banReason || 'Vi phạm quy chế'}. Vui lòng liên hệ admin@tnu.edu.vn`,
       );
     }
-    if (user) {
-      createProductDto.userId = user.id;
-      createProductDto.isBanned = user.isBanned;
-      createProductDto.banReason = user.banReason;
-      if (!createProductDto.sellerName) {
-        createProductDto.sellerName = user.fullName;
-      }
-    }
-    return await this.productsService.create(createProductDto, files);
+    return await this.productsService.create(createProductDto, files, user);
   }
 }
