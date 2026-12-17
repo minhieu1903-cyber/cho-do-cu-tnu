@@ -14,13 +14,20 @@ export interface Product {
   location: string;
   campus: string;
   sellerName: string;
-  sellerPhone?: string;
+  sellerPhone?: string | null;
+  showPhone?: boolean;
   isSellerVerified?: boolean;
   sellerRating?: SellerRatingSummary;
   description: string;
   images: string[];
   status: ProductStatus;
   buyerId?: string | null;
+  moderationStatus?: string;
+  moderationReason?: string | null;
+  appealStatus?: string;
+  appealReason?: string | null;
+  appealNote?: string | null;
+  appealedAt?: string | null;
   aiMetadata?: Record<string, any> | null;
   createdAt: string;
   userId?: string;
@@ -82,7 +89,7 @@ export interface StudentVerificationItem {
     id: string;
     email: string;
     fullName: string;
-    phone?: string;
+    phone?: string | null;
     university?: string;
     area?: string;
     studentId?: string;
@@ -192,6 +199,27 @@ export interface ProductReviewStatusResponse {
 
 export type AiProvider = 'gemini' | 'groq' | 'fallback';
 
+export interface InternalMarketSample {
+  id: string;
+  title: string;
+  price: number;
+  status: ProductStatus | string;
+  condition: string;
+  image: string | null;
+}
+
+export interface ExternalMarketSource {
+  title: string;
+  url: string;
+}
+
+export interface ExternalMarketMetadata {
+  minPrice?: number;
+  maxPrice?: number;
+  summary: string;
+  sources: ExternalMarketSource[];
+}
+
 export interface AiPricingMetadata {
   suggestedMin?: number;
   suggestedMax?: number;
@@ -201,10 +229,13 @@ export interface AiPricingMetadata {
   minPrice?: number | null;
   avgPrice?: number | null;
   maxPrice?: number | null;
+  internalSamples?: InternalMarketSample[];
+  explanation?: string;
   reason?: string;
   referenceNewPrice?: number | null;
   depreciationNote?: string;
-  marketSources?: { title: string; url: string }[];
+  externalMarket?: ExternalMarketMetadata | null;
+  marketSources?: ExternalMarketSource[];
   provider?: AiProvider;
   model?: string;
 }

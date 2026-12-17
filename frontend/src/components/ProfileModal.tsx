@@ -3,6 +3,7 @@ import {
   X,
   CheckCircle2,
   ShieldAlert,
+  ShieldCheck,
   Camera,
   Loader2,
   AlertCircle,
@@ -14,6 +15,8 @@ import {
   ShoppingBag,
   Star,
   Award,
+  Clock,
+  IdCard,
 } from 'lucide-react';
 import type { UserReviewsResponse } from '../types';
 import { API_URL } from '../config';
@@ -26,6 +29,7 @@ interface ProfileModalProps {
   onUpdateSuccess: (updatedUser: any) => void;
   onOpenVerify: () => void;
   onOpenMyListings: () => void;
+  onOpenAdmin?: () => void;
 }
 
 const compressAvatar = (file: File, maxSize = 512): Promise<File> =>
@@ -70,7 +74,9 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   onUpdateSuccess,
   onOpenVerify,
   onOpenMyListings,
+  onOpenAdmin,
 }) => {
+  const isAdmin = user?.role === 'admin';
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [university, setUniversity] = useState('');
@@ -118,9 +124,9 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
     };
   }, [previewUrl]);
 
-  // Fetch user's reputation & received reviews
+  // Fetch user's reputation & received reviews (students only)
   useEffect(() => {
-    if (!isOpen || !user?.id) {
+    if (!isOpen || !user?.id || isAdmin) {
       setReviewsData(null);
       return;
     }
@@ -143,7 +149,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [isOpen, user?.id]);
+  }, [isOpen, user?.id, isAdmin]);
 
   if (!isOpen || !user) return null;
 
@@ -214,23 +220,32 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   };
 
   const initialLetter = fullName?.[0]?.toUpperCase() || user.email?.[0]?.toUpperCase() || 'U';
+  const verificationStatus: 'approved' | 'pending' | 'rejected' | 'none' = user.isVerified
+    ? 'approved'
+    : user.verificationStatus === 'pending' ||
+        user.verificationStatus === 'rejected' ||
+        user.verificationStatus === 'approved'
+      ? user.verificationStatus
+      : user.studentCardPath
+        ? 'pending'
+        : 'none';
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="bg-white rounded-3xl max-w-xl w-full p-6 sm:p-8 shadow-2xl border border-slate-200 animate-in fade-in zoom-in duration-200 relative max-h-[90vh] overflow-y-auto">
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl max-w-xl w-full p-5 sm:p-6 shadow-2xl border border-slate-200 relative max-h-[90vh] overflow-y-auto scrollbar-thin">
         <button
           onClick={onClose}
-          className="absolute top-4 right-4 p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-full transition-colors"
+          className="absolute top-4 right-4 p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg transition-colors"
         >
-          <X className="w-5 h-5" />
+          <X className="w-4 h-4" strokeWidth={1.75} />
         </button>
 
         {/* Header: Avatar, Name, Email, Verification */}
-        <div className="flex flex-col sm:flex-row items-center gap-4 pb-6 border-b border-slate-200 mb-6">
-          <div className="relative group">
-            <div className="w-20 h-20 rounded-full overflow-hidden border-2 border-emerald-500 shadow-md bg-emerald-50 flex items-center justify-center text-emerald-700 text-2xl font-bold">
+        <div className="flex flex-col sm:flex-row items-center gap-4 pb-5 border-b border-slate-200/80 mb-5 pr-8">
+          <div className="relative group shrink-0">
+            <div className="w-18 h-18 rounded-full overflow-hidden border border-emerald-200 bg-emerald-50 flex items-center justify-center text-emerald-700 text-2xl font-bold">
               {compressing ? (
-                <Loader2 className="w-6 h-6 animate-spin text-emerald-600" />
+                <Loader2 className="w-6 h-6 animate-spin text-emerald-600" strokeWidth={1.75} />
               ) : previewUrl ? (
                 <img src={previewUrl} alt="Avatar preview" className="w-full h-full object-cover" />
               ) : user.avatarUrl ? (
@@ -240,10 +255,10 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
               )}
             </div>
             <label
-              className="absolute inset-0 bg-slate-900/40 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer text-white"
+              className="absolute inset-0 bg-slate-900/45 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer text-white"
               title="Đổi ảnh đại diện"
             >
-              <Camera className="w-6 h-6" />
+              <Camera className="w-5 h-5" strokeWidth={1.75} />
               <input
                 type="file"
                 accept="image/jpeg,image/png,image/webp,image/*"
@@ -253,31 +268,107 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
             </label>
           </div>
 
-          <div className="flex-1 text-center sm:text-left space-y-1">
+          <div className="flex-1 text-center sm:text-left space-y-1 min-w-0">
             <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-              <h2 className="text-xl font-bold text-slate-900">{fullName || user.email}</h2>
-              {user.isVerified ? (
+              <h2 className="text-lg font-semibold text-slate-900 truncate">{fullName || user.email}</h2>
+              {isAdmin ? (
+                <span className="inline-flex items-center gap-1 bg-amber-50 text-amber-800 border border-amber-200/80 text-[11px] font-semibold px-2.5 py-0.5 rounded-full">
+                  <ShieldCheck className="w-3.5 h-3.5 text-amber-600" strokeWidth={1.75} />
+                  <span>Quản trị viên hệ thống</span>
+                </span>
+              ) : verificationStatus === 'approved' ? (
                 <span
-                  className="inline-flex items-center gap-1 bg-emerald-100 text-emerald-800 text-xs font-bold px-2.5 py-0.5 rounded-full"
+                  className="inline-flex items-center gap-1 bg-emerald-50 text-emerald-700 border border-emerald-200/80 text-[11px] font-medium px-2.5 py-0.5 rounded-full"
                   title="Đã xác thực thẻ sinh viên"
                 >
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" strokeWidth={1.75} />
                   <span>Đã xác thực {user.studentId ? `(MSSV: ${user.studentId})` : ''}</span>
                 </span>
+              ) : verificationStatus === 'pending' ? (
+                <span className="inline-flex items-center gap-1 bg-amber-50 text-amber-700 border border-amber-200/80 text-[11px] font-medium px-2.5 py-0.5 rounded-full">
+                  <Clock className="w-3.5 h-3.5 text-amber-600" strokeWidth={1.75} />
+                  <span>Đang chờ duyệt thẻ SV</span>
+                </span>
               ) : (
-                <button
-                  type="button"
-                  onClick={onOpenVerify}
-                  className="inline-flex items-center gap-1 bg-amber-100 hover:bg-amber-200 text-amber-800 text-xs font-bold px-2.5 py-1 rounded-full transition-colors"
-                >
-                  <ShieldAlert className="w-3.5 h-3.5" />
-                  <span>Xác thực thẻ SV ngay</span>
-                </button>
+                <span className="inline-flex items-center gap-1 bg-slate-100 text-slate-600 border border-slate-200 text-[11px] font-medium px-2.5 py-0.5 rounded-full">
+                  <ShieldAlert className="w-3.5 h-3.5 text-slate-500" strokeWidth={1.75} />
+                  <span>Chưa xác thực</span>
+                </span>
               )}
             </div>
             <p className="text-xs text-slate-500">{user.email} (Email đăng nhập - Không đổi)</p>
           </div>
         </div>
+
+        {/* Student Card Verification Block (Students only) */}
+        {!isAdmin && (
+          <div
+            className={`mb-5 rounded-xl border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+              verificationStatus === 'approved'
+                ? 'bg-emerald-50/70 border-emerald-200/80'
+                : verificationStatus === 'pending'
+                  ? 'bg-amber-50/70 border-amber-200/80'
+                  : 'bg-slate-50 border-slate-200'
+            }`}
+          >
+            <div className="flex items-start gap-3 min-w-0">
+              <div
+                className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border ${
+                  verificationStatus === 'approved'
+                    ? 'bg-white text-emerald-600 border-emerald-200'
+                    : verificationStatus === 'pending'
+                      ? 'bg-white text-amber-600 border-amber-200'
+                      : 'bg-white text-slate-600 border-slate-200'
+                }`}
+              >
+                <IdCard className="w-4 h-4" strokeWidth={1.75} />
+              </div>
+              <div className="min-w-0 space-y-0.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="text-xs font-bold text-slate-900">Xác thực thẻ sinh viên TNU</h3>
+                  {verificationStatus === 'approved' && (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded-full">
+                      <CheckCircle2 className="w-3 h-3" strokeWidth={2} />
+                      Đã xác thực tích xanh
+                    </span>
+                  )}
+                  {verificationStatus === 'pending' && (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-800 bg-amber-100/80 px-2 py-0.5 rounded-full">
+                      <Clock className="w-3 h-3" strokeWidth={2} />
+                      Đang chờ duyệt
+                    </span>
+                  )}
+                  {(verificationStatus === 'none' || verificationStatus === 'rejected') && (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-700 bg-slate-200/70 px-2 py-0.5 rounded-full">
+                      <ShieldAlert className="w-3 h-3" strokeWidth={2} />
+                      Chưa xác thực
+                    </span>
+                  )}
+                </div>
+                <p className="text-[11px] text-slate-600 leading-relaxed">
+                  {verificationStatus === 'approved'
+                    ? `Tài khoản đã được cấp tích xanh sinh viên TNU${user.studentId ? ` (MSSV: ${user.studentId})` : ''}, giúp tăng độ tin cậy khi mua bán.`
+                    : verificationStatus === 'pending'
+                      ? 'Ảnh thẻ sinh viên của bạn đã được lưu an toàn và đang chờ Quản trị viên kiểm duyệt. Tích xanh sẽ tự động hiển thị sau khi duyệt.'
+                      : verificationStatus === 'rejected'
+                        ? 'Hồ sơ xác thực trước đó chưa đạt yêu cầu (ảnh mờ hoặc thông tin chưa rõ). Vui lòng tải lại ảnh thẻ sinh viên rõ nét.'
+                        : 'Tải lên ảnh thẻ sinh viên TNU để nhận tích xanh uy tín khi đăng tin và trao đổi cùng cộng đồng sinh viên.'}
+                </p>
+              </div>
+            </div>
+
+            {(verificationStatus === 'none' || verificationStatus === 'rejected') && (
+              <button
+                type="button"
+                onClick={onOpenVerify}
+                className="shrink-0 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl shadow-xs transition-colors"
+              >
+                <IdCard className="w-3.5 h-3.5" strokeWidth={1.75} />
+                <span>Xác thực thẻ SV</span>
+              </button>
+            )}
+          </div>
+        )}
 
         {/* Success / Error Messages */}
         {successMessage && (
@@ -331,74 +422,103 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
             </div>
           </div>
 
-          <div className="space-y-1.5">
-            <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
-              Trường Đại học thành viên TNU
-            </label>
-            <div className="relative">
-              <Building className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
-              <select
-                value={university}
-                onChange={(e) => setUniversity(e.target.value)}
-                className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:border-emerald-500 focus:outline-none transition-all appearance-none cursor-pointer"
-              >
-                <option value="">-- Chọn trường đại học / đơn vị --</option>
-                {TNU_CAMPUSES.map((c) => (
-                  <option key={c.code} value={c.label}>
-                    {c.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          <div className="space-y-1.5">
-            <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
-              Khu vực trọ / KTX sinh sống
-            </label>
-            <div className="relative">
-              <MapPin className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-              <input
-                type="text"
-                value={area}
-                onChange={(e) => setArea(e.target.value)}
-                placeholder="Ví dụ: Z115, Tân Thịnh hoặc KTX ĐH Thái Nguyên"
-                className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:border-emerald-500 focus:outline-none transition-all"
-              />
-            </div>
-
-            {/* Quick area suggestions */}
-            <div className="pt-2">
-              <span className="text-[11px] font-semibold text-slate-500 block mb-1.5">
-                Gợi ý khu vực phổ biến TNU:
-              </span>
-              <div className="flex flex-wrap gap-1.5">
-                {TNU_AREAS.map((item) => (
-                  <button
-                    key={item}
-                    type="button"
-                    onClick={() => setArea(item)}
-                    className="px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 rounded-lg text-xs font-medium border border-emerald-200 transition-colors"
-                  >
-                    📍 {item}
-                  </button>
-                ))}
+          {isAdmin ? (
+            <div className="bg-amber-50/70 border border-amber-200/80 rounded-xl p-4 space-y-1.5 text-xs text-amber-900">
+              <div className="flex items-center gap-2 font-semibold">
+                <ShieldCheck className="w-4 h-4 text-amber-600 shrink-0" strokeWidth={1.75} />
+                <span>Thông tin vai trò Quản trị viên</span>
               </div>
+              <p className="text-amber-800/90 leading-relaxed">
+                Tài khoản này dành riêng cho công tác kiểm duyệt tin đăng, xử lý báo cáo vi phạm, duyệt thẻ sinh viên và theo dõi thống kê hệ thống Chợ Đồ Cũ TNU. Các chức năng mua bán, đăng tin và đánh giá sinh viên được tách biệt theo chuẩn phân quyền RBAC.
+              </p>
             </div>
-          </div>
+          ) : (
+            <>
+              <div className="space-y-1.5">
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                  Trường Đại học thành viên TNU
+                </label>
+                <div className="relative">
+                  <Building className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
+                  <select
+                    value={university}
+                    onChange={(e) => setUniversity(e.target.value)}
+                    className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:border-emerald-500 focus:outline-none transition-all appearance-none cursor-pointer"
+                  >
+                    <option value="">-- Chọn trường đại học / đơn vị --</option>
+                    {TNU_CAMPUSES.map((c) => (
+                      <option key={c.code} value={c.label}>
+                        {c.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                  Khu vực trọ / KTX sinh sống
+                </label>
+                <div className="relative">
+                  <MapPin className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                  <input
+                    type="text"
+                    value={area}
+                    onChange={(e) => setArea(e.target.value)}
+                    placeholder="Ví dụ: Z115, Tân Thịnh hoặc KTX ĐH Thái Nguyên"
+                    className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:border-emerald-500 focus:outline-none transition-all"
+                  />
+                </div>
+
+                {/* Quick area suggestions */}
+                <div className="pt-2">
+                  <span className="text-[11px] font-semibold text-slate-500 block mb-1.5">
+                    Gợi ý khu vực phổ biến TNU:
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {TNU_AREAS.map((item) => (
+                      <button
+                        key={item}
+                        type="button"
+                        onClick={() => setArea(item)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 bg-slate-50 hover:bg-emerald-50 text-slate-700 hover:text-emerald-700 rounded-lg text-xs font-medium border border-slate-200/80 hover:border-emerald-200 transition-colors"
+                      >
+                        <MapPin className="w-3 h-3 text-slate-400" strokeWidth={1.75} />
+                        <span>{item}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </>
+          )}
 
           <div className="pt-4 flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-slate-200">
-            <button
-              type="button"
-              onClick={() => {
-                onClose();
-                onOpenMyListings();
-              }}
-              className="w-full sm:w-auto px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-2"
-            >
-              <ShoppingBag className="w-4 h-4 text-emerald-600" />
-              <span>Xem tin tôi đã đăng</span>
-            </button>
+            {isAdmin ? (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenAdmin?.();
+                }}
+                className="w-full sm:w-auto px-4 py-2.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200/80 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-2"
+              >
+                <ShieldCheck className="w-4 h-4 text-amber-600" />
+                <span>Mở Bảng Quản trị</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenMyListings();
+                }}
+                className="w-full sm:w-auto px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-2"
+              >
+                <ShoppingBag className="w-4 h-4 text-emerald-600" />
+                <span>Xem tin tôi đã đăng</span>
+              </button>
+            )}
 
             <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
               <button
@@ -421,6 +541,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
         </form>
 
         {/* Reputation & Received Reviews */}
+        {!isAdmin && (
         <div className="mt-6 pt-6 border-t border-slate-200 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div className="flex items-center gap-2">
@@ -504,6 +625,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
             </div>
           )}
         </div>
+        )}
       </div>
     </div>
   );

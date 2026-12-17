@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import type { CampusItem, CategoryItem, Product, ProductStatus, PotentialBuyer } from '../types';
-import { X, Trash2, ShoppingBag, MapPin, Loader2, AlertCircle, Edit3, Save, CheckCircle2, Handshake, UserX } from 'lucide-react';
+import { X, Trash2, ShoppingBag, MapPin, Loader2, AlertCircle, AlertTriangle, Edit3, Save, CheckCircle2, Handshake, UserX, Clock, Check } from 'lucide-react';
 import { API_URL } from '../config.js';
 import {
   DEFAULT_META_CAMPUSES,
@@ -51,6 +51,7 @@ export const MyListingsModal: React.FC<MyListingsModalProps> = ({
   const [editCondition, setEditCondition] = useState('');
   const [editCampus, setEditCampus] = useState('');
   const [editPhone, setEditPhone] = useState('');
+  const [editShowPhone, setEditShowPhone] = useState(false);
   const [editDescription, setEditDescription] = useState('');
   const [editError, setEditError] = useState<string | null>(null);
   const [isUpdating, setIsUpdating] = useState(false);
@@ -96,6 +97,7 @@ export const MyListingsModal: React.FC<MyListingsModalProps> = ({
   }, [isOpen]);
 
   const handleOpenEdit = (item: Product) => {
+    if (item.moderationStatus === 'hidden') return;
     if (editingProductId === item.id) {
       setEditingProductId(null);
       setEditError(null);
@@ -108,6 +110,7 @@ export const MyListingsModal: React.FC<MyListingsModalProps> = ({
     setEditCondition(item.condition || '');
     setEditCampus(item.campus || '');
     setEditPhone(item.sellerPhone || '');
+    setEditShowPhone(Boolean(item.showPhone));
     setEditDescription(item.description || '');
     setEditError(null);
   };
@@ -128,8 +131,8 @@ export const MyListingsModal: React.FC<MyListingsModalProps> = ({
     }
 
     const trimmedPhone = editPhone.trim();
-    if (trimmedPhone && !/^0\d{9}$/.test(trimmedPhone)) {
-      setEditError('Số điện thoại phải gồm đúng 10 chữ số và bắt đầu bằng số 0.');
+    if (editShowPhone && !/^0\d{9}$/.test(trimmedPhone)) {
+      setEditError('Số điện thoại phải gồm đúng 10 chữ số và bắt đầu bằng số 0 khi bật hiển thị SĐT.');
       return;
     }
 
@@ -148,6 +151,7 @@ export const MyListingsModal: React.FC<MyListingsModalProps> = ({
           price: priceNum,
           condition: editCondition.trim(),
           campus: editCampus.trim(),
+          showPhone: editShowPhone,
           sellerPhone: trimmedPhone,
           description: editDescription.trim(),
         }),
@@ -231,6 +235,7 @@ export const MyListingsModal: React.FC<MyListingsModalProps> = ({
   };
 
   const handleChangeStatus = async (product: Product, newStatus: ProductStatus) => {
+    if (product.moderationStatus === 'hidden') return;
     if (product.status === newStatus) return;
     if (newStatus === 'Đã bán') {
       openBuyerPicker(product);
@@ -308,6 +313,7 @@ export const MyListingsModal: React.FC<MyListingsModalProps> = ({
       setAppealFormOpenId(null);
       setAppealText('');
       await fetchMyListings();
+      onProductChange();
     } catch (err: any) {
       alert(err.message || 'Lỗi gửi giải trình');
     } finally {
@@ -322,29 +328,29 @@ export const MyListingsModal: React.FC<MyListingsModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="bg-white rounded-3xl max-w-3xl w-full overflow-hidden shadow-2xl border border-slate-200 animate-in fade-in zoom-in duration-200">
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl max-w-3xl w-full overflow-hidden shadow-2xl border border-slate-200">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/50">
-          <div className="flex items-center gap-2">
-            <div className="w-9 h-9 bg-emerald-100 text-emerald-700 rounded-xl flex items-center justify-center font-bold">
-              <ShoppingBag className="w-5 h-5" />
+        <div className="flex items-center justify-between px-5 sm:px-6 py-3.5 border-b border-slate-200/80 bg-white">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 bg-emerald-50 text-emerald-700 border border-emerald-200/60 rounded-xl flex items-center justify-center shrink-0">
+              <ShoppingBag className="w-5 h-5" strokeWidth={1.75} />
             </div>
-            <div>
-              <h3 className="font-bold text-lg text-slate-900">Tin đăng của tôi</h3>
-              <p className="text-xs text-slate-500">Quản lý các sản phẩm bạn đã đăng bán trên Chợ Đồ Cũ TNU</p>
+            <div className="min-w-0">
+              <h3 className="font-semibold text-base text-slate-900 truncate">Tin đăng của tôi</h3>
+              <p className="text-xs text-slate-500 truncate">Quản lý các sản phẩm bạn đã đăng bán trên Chợ Đồ Cũ TNU</p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-full transition-colors"
+            className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg transition-colors shrink-0"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" strokeWidth={1.75} />
           </button>
         </div>
 
         {/* Content */}
-        <div className="p-6 max-h-[70vh] overflow-y-auto space-y-4">
+        <div className="p-5 sm:p-6 max-h-[72vh] overflow-y-auto scrollbar-thin space-y-4">
           {loading && (
             <div className="flex flex-col items-center justify-center py-12 gap-3">
               <Loader2 className="w-8 h-8 text-emerald-600 animate-spin" />
@@ -379,118 +385,53 @@ export const MyListingsModal: React.FC<MyListingsModalProps> = ({
 
           {!loading && !error && listings.length > 0 && (
             <div className="space-y-3">
-              {listings.map((item) => (
+              {listings.map((item) => {
+                const isHidden = item.moderationStatus === 'hidden';
+                const isFlagged = item.moderationStatus === 'flagged';
+                const isAppealPending = item.appealStatus === 'pending';
+
+                return (
                 <div
                   key={item.id}
-                  className="bg-white border border-slate-200 rounded-2xl p-4 flex flex-col gap-3 shadow-sm hover:border-emerald-300 transition-all"
+                  className={`rounded-xl p-4 flex flex-col gap-3 transition-all border ${
+                    isHidden
+                      ? 'bg-rose-50/30 border-rose-200 hover:border-rose-300'
+                      : 'bg-white border-slate-200/80 hover:border-slate-300'
+                  }`}
                 >
                   <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                    <div className="flex items-center gap-3.5">
+                    <div className="flex items-start gap-3.5 min-w-0 flex-1">
                     <img
                       src={item.images?.[0] || 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=200'}
                       alt={item.title}
-                      className="w-16 h-16 rounded-xl object-cover border border-slate-100 shrink-0"
+                      className={`w-16 h-16 rounded-xl object-cover border shrink-0 ${
+                        isHidden ? 'border-red-200 opacity-85' : 'border-slate-100'
+                      }`}
                     />
-                    <div className="space-y-1">
+                    <div className="space-y-1 min-w-0 flex-1">
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="text-xs bg-emerald-50 text-emerald-800 font-bold px-2 py-0.5 rounded-md border border-emerald-200">
                           {item.category}
                         </span>
-                        <span
-                          className={`text-xs font-bold px-2 py-0.5 rounded-md border ${getProductStatusBadgeClass(item.status)}`}
-                        >
-                          {item.status}
-                        </span>
-
-                        {((item as any).moderationStatus === 'flagged' || (item as any).moderationStatus === 'hidden') && (
-                          <div className="w-full mt-2 space-y-2">
-                            <div>
-                              <span className={`inline-block text-[11px] font-bold px-2 py-0.5 rounded-md ${(item as any).moderationStatus === 'flagged' ? 'bg-amber-100 text-amber-800 border border-amber-300' : 'bg-red-100 text-red-800 border border-red-300'}`}>
-                                {(item as any).moderationStatus === 'flagged' ? '⚠️ AI gắn cờ — Chờ duyệt' : '🚫 Đã bị ẩn do vi phạm'}
-                              </span>
-                              {(item as any).moderationReason && (
-                                <p className="text-[11px] text-slate-700 mt-1 font-medium">
-                                  Lý do: <span className="text-red-600 font-semibold">{(item as any).moderationReason}</span>
-                                </p>
-                              )}
-                              <p className="text-[10px] text-slate-500 mt-0.5 italic">
-                                Nếu bạn cho rằng đây là nhầm lẫn, hãy gửi giải trình hoặc liên hệ QTV qua admin@tnu.edu.vn
-                              </p>
-                            </div>
-
-                            {/* Appeal Status / Feedback */}
-                            {((item as any).appealStatus === 'pending') ? (
-                              <div className="bg-blue-50 border border-blue-200 rounded-xl p-2.5 text-xs text-blue-900 space-y-1">
-                                <span className="font-bold block">Đã gửi kháng cáo — Đang chờ QTV xem xét</span>
-                                {(item as any).appealReason && (
-                                  <p className="text-[11px] text-blue-700">Nội dung giải trình: {(item as any).appealReason}</p>
-                                )}
-                              </div>
-                            ) : null}
-
-                            {(item as any).appealNote && (
-                              <div className="bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs text-slate-800 space-y-1">
-                                <span className="font-bold block text-emerald-800">Phản hồi từ QTV:</span>
-                                <p className="text-[11px]">{(item as any).appealNote}</p>
-                              </div>
-                            )}
-
-                            {/* Appeal Form or Button */}
-                            {((item as any).appealStatus !== 'pending') && (
-                              <div>
-                                {appealFormOpenId !== item.id ? (
-                                  <button
-                                    onClick={() => {
-                                      setAppealFormOpenId(item.id);
-                                      setAppealText('');
-                                    }}
-                                    className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl border border-slate-200 transition-colors"
-                                  >
-                                    Gửi kháng cáo / Giải trình
-                                  </button>
-                                ) : (
-                                  <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
-                                    <div className="flex items-center justify-between">
-                                      <span className="text-xs font-bold text-slate-800">Gửi giải trình kháng cáo</span>
-                                      <button
-                                        onClick={() => setAppealFormOpenId(null)}
-                                        className="text-slate-400 hover:text-slate-600 text-xs"
-                                      >
-                                        ✕
-                                      </button>
-                                    </div>
-                                    <textarea
-                                      value={appealText}
-                                      onChange={(e) => setAppealText(e.target.value)}
-                                      placeholder="Nhập giải trình lý do (tối thiểu 10 ký tự)..."
-                                      rows={2}
-                                      className="w-full text-xs bg-white border border-slate-200 rounded-xl p-2 text-slate-800 focus:outline-none focus:border-emerald-500 resize-none"
-                                    />
-                                    <div className="flex justify-between items-center">
-                                      <span className={`text-[10px] ${appealText.trim().length < 10 ? 'text-red-500' : 'text-emerald-600'}`}>
-                                        {appealText.trim().length < 10 ? `Cần tối thiểu 10 ký tự (${appealText.trim().length}/10)` : '✓ Hợp lệ'}
-                                      </span>
-                                      <button
-                                        disabled={appealSubmittingId === item.id || appealText.trim().length < 10}
-                                        onClick={() => handleSendAppeal(item.id, appealText)}
-                                        className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold rounded-xl shadow-xs transition"
-                                      >
-                                        {appealSubmittingId === item.id ? 'Đang gửi...' : 'Gửi giải trình'}
-                                      </button>
-                                    </div>
-                                  </div>
-                                )}
-                              </div>
-                            )}
-                          </div>
+                        {!isHidden && (
+                          <span
+                            className={`text-xs font-bold px-2 py-0.5 rounded-md border ${getProductStatusBadgeClass(item.status)}`}
+                          >
+                            {item.status}
+                          </span>
+                        )}
+                        {isHidden && (
+                          <span className="text-xs font-bold px-2 py-0.5 rounded-md border bg-red-100 text-red-800 border-red-300">
+                            Đã bị tạm ẩn
+                          </span>
                         )}
                       </div>
                       <h4 className="font-bold text-slate-900 text-sm line-clamp-1 break-words">{item.title}</h4>
                       <div className="flex items-center gap-3 text-xs text-slate-500 font-medium">
-                        <span className="text-emerald-700 font-extrabold">{formatPrice(item.price)}</span>
+                        <span className="text-emerald-700 font-bold tabular-nums">{formatPrice(item.price)}</span>
                         <span>•</span>
                         <span className="flex items-center gap-1">
-                          <MapPin className="w-3 h-3 text-slate-400" />
+                          <MapPin className="w-3.5 h-3.5 text-slate-400" strokeWidth={1.75} />
                           {item.campus}
                         </span>
                       </div>
@@ -498,51 +439,55 @@ export const MyListingsModal: React.FC<MyListingsModalProps> = ({
                   </div>
 
                     {/* Actions */}
-                    <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
-                      <button
-                        type="button"
-                        disabled={actionId === item.id || isUpdating}
-                        onClick={() => handleOpenEdit(item)}
-                        className={`px-3 py-2 rounded-xl text-xs font-bold border transition-all flex items-center gap-1.5 ${
-                          editingProductId === item.id
-                            ? 'bg-emerald-600 border-emerald-600 text-white'
-                            : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-emerald-50 hover:border-emerald-200 hover:text-emerald-700'
-                        }`}
-                        title="Sửa tin đăng"
-                      >
-                        <Edit3 className="w-3.5 h-3.5" />
-                        <span>Sửa tin</span>
-                      </button>
+                    <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100 shrink-0">
+                      {!isHidden && (
+                        <>
+                          <button
+                            type="button"
+                            disabled={actionId === item.id || isUpdating}
+                            onClick={() => handleOpenEdit(item)}
+                            className={`px-3 py-2 rounded-xl text-xs font-bold border transition-all flex items-center gap-1.5 ${
+                              editingProductId === item.id
+                                ? 'bg-emerald-600 border-emerald-600 text-white'
+                                : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-emerald-50 hover:border-emerald-200 hover:text-emerald-700'
+                            }`}
+                            title="Sửa tin đăng"
+                          >
+                            <Edit3 className="w-3.5 h-3.5" />
+                            <span>Sửa tin</span>
+                          </button>
 
-                      <div className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-100 p-0.5 gap-0.5">
-                        {actionId === item.id && (
-                          <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-600 mx-1.5" />
-                        )}
-                        {PRODUCT_STATUS_OPTIONS.map((statusOption) => {
-                          const isCurrent = item.status === statusOption;
-                          const activeClass =
-                            statusOption === 'Đang bán'
-                              ? 'bg-emerald-600 text-white shadow-xs'
-                              : statusOption === 'Đã giữ chỗ'
-                                ? 'bg-amber-500 text-white shadow-xs'
-                                : 'bg-slate-600 text-white shadow-xs';
-                          return (
-                            <button
-                              key={statusOption}
-                              type="button"
-                              disabled={actionId === item.id}
-                              onClick={() => handleChangeStatus(item, statusOption)}
-                              className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all whitespace-nowrap ${
-                                isCurrent
-                                  ? activeClass
-                                  : 'text-slate-600 hover:bg-white hover:text-slate-900'
-                              }`}
-                            >
-                              {statusOption}
-                            </button>
-                          );
-                        })}
-                      </div>
+                          <div className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-100 p-0.5 gap-0.5">
+                            {actionId === item.id && (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-600 mx-1.5" />
+                            )}
+                            {PRODUCT_STATUS_OPTIONS.map((statusOption) => {
+                              const isCurrent = item.status === statusOption;
+                              const activeClass =
+                                statusOption === 'Đang bán'
+                                  ? 'bg-emerald-600 text-white shadow-xs'
+                                  : statusOption === 'Đã giữ chỗ'
+                                    ? 'bg-amber-500 text-white shadow-xs'
+                                    : 'bg-slate-600 text-white shadow-xs';
+                              return (
+                                <button
+                                  key={statusOption}
+                                  type="button"
+                                  disabled={actionId === item.id}
+                                  onClick={() => handleChangeStatus(item, statusOption)}
+                                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all whitespace-nowrap ${
+                                    isCurrent
+                                      ? activeClass
+                                      : 'text-slate-600 hover:bg-white hover:text-slate-900'
+                                  }`}
+                                >
+                                  {statusOption}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </>
+                      )}
 
                       <button
                         disabled={actionId === item.id}
@@ -555,8 +500,137 @@ export const MyListingsModal: React.FC<MyListingsModalProps> = ({
                     </div>
                   </div>
 
+                  {/* Moderation Warning & Appeal Section */}
+                  {(isHidden || isFlagged) && (
+                    <div
+                      className={`rounded-xl p-3.5 space-y-2.5 border ${
+                        isHidden
+                          ? 'bg-rose-50/80 border-rose-200 text-rose-900'
+                          : 'bg-amber-50/70 border-amber-200/80 text-amber-900'
+                      }`}
+                    >
+                      <div className="flex items-start gap-2.5">
+                        <AlertTriangle
+                          className={`w-4 h-4 shrink-0 mt-0.5 ${
+                            isHidden ? 'text-rose-600' : 'text-amber-600'
+                          }`}
+                          strokeWidth={1.75}
+                        />
+                        <div className="space-y-1 text-xs min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span
+                              className={`inline-block text-[11px] font-semibold px-2 py-0.5 rounded-md border ${
+                                isHidden
+                                  ? 'bg-rose-100/80 text-rose-800 border-rose-200'
+                                  : 'bg-amber-100/80 text-amber-800 border-amber-200'
+                              }`}
+                            >
+                              {isHidden ? 'Bài đăng bị tạm ẩn do vi phạm' : 'AI gắn cờ — Chờ duyệt'}
+                            </span>
+                            {isAppealPending && (
+                              <span className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-md bg-sky-50 text-sky-700 border border-sky-200">
+                                <Clock className="w-3 h-3 shrink-0" strokeWidth={1.75} />
+                                <span>Đã gửi kháng cáo — Đang chờ QTV xem xét</span>
+                              </span>
+                            )}
+                          </div>
+
+                          {item.moderationReason && (
+                            <p className="text-xs leading-snug">
+                              <span className="font-semibold">Lý do vi phạm:</span>{' '}
+                              <span className={isHidden ? 'text-rose-700 font-medium' : 'text-amber-800 font-medium'}>
+                                {item.moderationReason}
+                              </span>
+                            </p>
+                          )}
+
+                          <p className="text-[11px] leading-relaxed text-slate-600">
+                            {isHidden
+                              ? 'Bài đăng này đã bị tạm ẩn do vi phạm. Vui lòng gửi kháng cáo / giải trình với Quản trị viên trước khi bài bị xóa vĩnh viễn.'
+                              : 'Nếu bạn cho rằng đây là nhầm lẫn, hãy gửi giải trình hoặc liên hệ QTV qua admin@tnu.edu.vn.'}
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Pending Appeal Details */}
+                      {isAppealPending && item.appealReason && (
+                        <div className="bg-white/90 border border-sky-200/80 rounded-xl p-2.5 text-xs text-slate-700 space-y-0.5">
+                          <span className="font-semibold block text-[11px] text-sky-800">Nội dung giải trình đã gửi:</span>
+                          <p className="text-[11px]">{item.appealReason}</p>
+                        </div>
+                      )}
+
+                      {item.appealNote && (
+                        <div className="bg-white/90 border border-slate-200 rounded-xl p-2.5 text-xs text-slate-800 space-y-0.5">
+                          <span className="font-semibold block text-[11px] text-emerald-700">Phản hồi từ QTV:</span>
+                          <p className="text-[11px]">{item.appealNote}</p>
+                        </div>
+                      )}
+
+                      {/* Appeal Form or Prominent Button */}
+                      {!isAppealPending && (
+                        <div>
+                          {appealFormOpenId !== item.id ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setAppealFormOpenId(item.id);
+                                setAppealText('');
+                              }}
+                              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold rounded-xl shadow-xs transition-colors"
+                            >
+                              <AlertCircle className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
+                              <span>Gửi kháng cáo / Giải trình</span>
+                            </button>
+                          ) : (
+                            <div className="bg-white border border-rose-200 rounded-xl p-3 space-y-2 shadow-2xs">
+                              <div className="flex items-center justify-between">
+                                <span className="text-xs font-semibold text-slate-800">Gửi giải trình kháng cáo</span>
+                                <button
+                                  type="button"
+                                  onClick={() => setAppealFormOpenId(null)}
+                                  className="p-1 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-md transition-colors"
+                                  aria-label="Đóng form kháng cáo"
+                                >
+                                  <X className="w-3.5 h-3.5" strokeWidth={1.75} />
+                                </button>
+                              </div>
+                              <textarea
+                                value={appealText}
+                                onChange={(e) => setAppealText(e.target.value)}
+                                placeholder="Nhập giải trình lý do (tối thiểu 10 ký tự)..."
+                                rows={2}
+                                className="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-slate-800 focus:bg-white focus:outline-none focus:border-rose-500 resize-none"
+                              />
+                              <div className="flex justify-between items-center gap-2">
+                                <span className={`inline-flex items-center gap-1 text-[11px] font-medium ${appealText.trim().length < 10 ? 'text-rose-600' : 'text-emerald-600'}`}>
+                                  {appealText.trim().length < 10 ? (
+                                    <span>Cần tối thiểu 10 ký tự ({appealText.trim().length}/10)</span>
+                                  ) : (
+                                    <>
+                                      <Check className="w-3.5 h-3.5" strokeWidth={1.75} />
+                                      <span>Hợp lệ</span>
+                                    </>
+                                  )}
+                                </span>
+                                <button
+                                  type="button"
+                                  disabled={appealSubmittingId === item.id || appealText.trim().length < 10}
+                                  onClick={() => handleSendAppeal(item.id, appealText)}
+                                  className="px-3.5 py-1.5 bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs font-semibold rounded-xl shadow-xs transition-colors"
+                                >
+                                  {appealSubmittingId === item.id ? 'Đang gửi...' : 'Gửi giải trình'}
+                                </button>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
                   {/* Compact Edit Form */}
-                  {editingProductId === item.id && (
+                  {!isHidden && editingProductId === item.id && (
                     <form
                       onSubmit={(e) => handleSaveEdit(e, item.id)}
                       className="mt-1 pt-3 border-t border-slate-100 bg-slate-50/80 rounded-xl p-3.5 space-y-3"
@@ -656,15 +730,36 @@ export const MyListingsModal: React.FC<MyListingsModalProps> = ({
                           </select>
                         </div>
 
-                        <div className="space-y-1">
-                          <label className="text-[11px] font-bold text-slate-700">SĐT liên hệ</label>
-                          <input
-                            type="tel"
-                            value={editPhone}
-                            onChange={(e) => setEditPhone(e.target.value)}
-                            placeholder="vd: 0987654321"
-                            className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:border-emerald-500"
-                          />
+                        <div className="sm:col-span-2 rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 space-y-2">
+                          <label className="flex items-start justify-between gap-3 cursor-pointer">
+                            <div className="space-y-0.5 min-w-0">
+                              <span className="text-[11px] font-bold text-slate-800 block">
+                                Hiển thị SĐT/Zalo cho sinh viên đã đăng nhập
+                              </span>
+                              <span className="text-[10px] text-slate-500 block">
+                                Khuyến nghị trao đổi qua Chat 1–1 để bảo vệ quyền riêng tư
+                              </span>
+                            </div>
+                            <input
+                              type="checkbox"
+                              checked={editShowPhone}
+                              onChange={(e) => setEditShowPhone(e.target.checked)}
+                              className="mt-0.5 h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 shrink-0 cursor-pointer accent-emerald-600"
+                            />
+                          </label>
+                          {editShowPhone && (
+                            <div className="space-y-1">
+                              <label className="text-[11px] font-bold text-slate-700">SĐT liên hệ *</label>
+                              <input
+                                type="tel"
+                                required
+                                value={editPhone}
+                                onChange={(e) => setEditPhone(e.target.value)}
+                                placeholder="vd: 0987654321"
+                                className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:border-emerald-500"
+                              />
+                            </div>
+                          )}
                         </div>
 
                         <div className="sm:col-span-2 space-y-1">
@@ -712,7 +807,8 @@ export const MyListingsModal: React.FC<MyListingsModalProps> = ({
                     </form>
                   )}
                 </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
@@ -720,15 +816,15 @@ export const MyListingsModal: React.FC<MyListingsModalProps> = ({
 
       {/* Buyer Selection Modal when marking as "Đã bán" */}
       {completingProduct && (
-        <div className="fixed inset-0 z-[60] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full overflow-hidden shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95 duration-150">
-            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 bg-emerald-50/50">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
-                  <Handshake className="w-5 h-5" />
+        <div className="fixed inset-0 z-[60] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full overflow-hidden shadow-2xl border border-slate-200">
+            <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-200/80 bg-white">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200/60 flex items-center justify-center shrink-0">
+                  <Handshake className="w-5 h-5" strokeWidth={1.75} />
                 </div>
-                <div>
-                  <h4 className="font-bold text-slate-900 text-sm">Xác nhận người mua</h4>
+                <div className="min-w-0">
+                  <h4 className="font-semibold text-slate-900 text-sm truncate">Xác nhận người mua</h4>
                   <p className="text-[11px] text-slate-500 line-clamp-1">
                     {completingProduct.title}
                   </p>

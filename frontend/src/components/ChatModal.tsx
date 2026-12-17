@@ -13,6 +13,7 @@ import {
   Handshake,
   Star,
   AlertCircle,
+  ShieldCheck,
   ZoomIn,
   Package,
 } from 'lucide-react';
@@ -518,19 +519,19 @@ export const ChatModal: React.FC<ChatModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-0 sm:p-4">
-      <div className="bg-white sm:rounded-3xl w-full max-w-5xl h-full sm:h-[85vh] max-h-[820px] overflow-hidden shadow-2xl border border-slate-200 flex flex-col animate-in fade-in zoom-in-95 duration-200">
+    <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-0 sm:p-4">
+      <div className="bg-white sm:rounded-2xl w-full max-w-5xl h-full sm:h-[85vh] max-h-[820px] overflow-hidden shadow-2xl border border-slate-200 flex flex-col">
         {/* Top Modal Header */}
-        <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 border-b border-slate-200 bg-white shrink-0">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 bg-emerald-100 text-emerald-700 rounded-xl flex items-center justify-center">
-              <MessageSquare className="w-5 h-5" />
+        <div className="flex items-center justify-between px-4 sm:px-5 py-3.5 border-b border-slate-200/80 bg-white shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 bg-emerald-50 text-emerald-700 border border-emerald-200/60 rounded-xl flex items-center justify-center shrink-0">
+              <MessageSquare className="w-5 h-5" strokeWidth={1.75} />
             </div>
-            <div>
-              <h2 className="font-bold text-slate-900 text-base leading-tight">
+            <div className="min-w-0">
+              <h2 className="font-semibold text-slate-900 text-base leading-tight truncate">
                 Tin nhắn trao đổi
               </h2>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-[11px] text-slate-500 truncate">
                 Nhắn tin trực tiếp 1–1 với sinh viên TNU theo thời gian thực
               </p>
             </div>
@@ -538,11 +539,19 @@ export const ChatModal: React.FC<ChatModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-full transition-colors"
+            className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg transition-colors shrink-0"
             aria-label="Đóng khung chat"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" strokeWidth={1.75} />
           </button>
+        </div>
+
+        {/* Compact Safety Note */}
+        <div className="px-4 sm:px-5 py-2 bg-amber-50/80 border-b border-amber-200/70 text-[11px] text-amber-900 flex items-center gap-2 shrink-0">
+          <ShieldCheck className="w-3.5 h-3.5 text-amber-600 shrink-0" strokeWidth={1.75} />
+          <span className="leading-snug">
+            Ưu tiên kiểm tra hàng và giao dịch trực tiếp tại khuôn viên trường / KTX / khu trọ TNU, không chuyển khoản cọc trước
+          </span>
         </div>
 
         {/* 2-Column Body */}
@@ -562,7 +571,7 @@ export const ChatModal: React.FC<ChatModalProps> = ({
               )}
             </div>
 
-            <div className="flex-1 overflow-y-auto divide-y divide-slate-200/60">
+            <div className="flex-1 overflow-y-auto scrollbar-thin divide-y divide-slate-200/60">
               {!loadingConversations && conversations.length === 0 && (
                 <div className="flex flex-col items-center justify-center text-center p-8 h-full space-y-2.5">
                   <div className="w-14 h-14 rounded-2xl bg-slate-200/70 text-slate-400 flex items-center justify-center">
@@ -914,7 +923,7 @@ export const ChatModal: React.FC<ChatModalProps> = ({
                 </div>
 
                 {/* Messages Feed */}
-                <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3 bg-slate-50/50">
+                <div className="flex-1 overflow-y-auto scrollbar-thin px-4 py-4 space-y-3 bg-slate-50/50">
                   {loadingMessages && (
                     <div className="flex flex-col items-center justify-center py-12 gap-2">
                       <Loader2 className="w-6 h-6 animate-spin text-emerald-600" />
@@ -937,8 +946,9 @@ export const ChatModal: React.FC<ChatModalProps> = ({
 
                   {!loadingMessages && !messagesError && messages.length === 0 && (
                     <div className="text-center py-10">
-                      <span className="inline-block bg-white border border-slate-200 text-slate-500 text-xs px-4 py-2 rounded-full shadow-2xs">
-                        Hãy gửi lời chào để bắt đầu trao đổi về sản phẩm này 👋
+                      <span className="inline-flex items-center gap-1.5 bg-white border border-slate-200 text-slate-500 text-xs px-4 py-2 rounded-full shadow-2xs">
+                        <MessageSquare className="w-3.5 h-3.5 text-emerald-600" strokeWidth={1.75} />
+                        <span>Hãy gửi lời chào để bắt đầu trao đổi về sản phẩm này</span>
                       </span>
                     </div>
                   )}

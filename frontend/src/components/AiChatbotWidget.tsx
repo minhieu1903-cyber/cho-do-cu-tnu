@@ -313,7 +313,13 @@ export const AiChatbotWidget: React.FC<AiChatbotWidgetProps> = ({
         }
         if (res.status === 404) {
           throw new Error(
-            'Tính năng Chatbot AI chưa được kích hoạt trên máy chủ. Vui lòng kiểm tra lại Backend.',
+            'Không tìm thấy endpoint Chatbot AI (404). Vui lòng kiểm tra Backend đã được khởi động lại và mở route /api/ai/chat chưa.',
+          );
+        }
+        if (res.status >= 500) {
+          throw new Error(
+            errData?.message ||
+              `Lỗi máy chủ AI (${res.status}). Vui lòng kiểm tra cấu hình API key (Gemini/Groq) hoặc kết nối mạng trên Backend.`,
           );
         }
         throw new Error(errData?.message || `Không thể nhận phản hồi từ AI (${res.status}).`);
@@ -349,7 +355,11 @@ export const AiChatbotWidget: React.FC<AiChatbotWidgetProps> = ({
 
       setMessages((prev) => [...prev, assistantMsg]);
     } catch (err: any) {
-      setErrorMsg(err?.message || 'Lỗi kết nối tới trợ lý AI. Vui lòng thử lại.');
+      if (err instanceof TypeError && /fetch/i.test(err.message)) {
+        setErrorMsg('Không thể kết nối tới máy chủ Backend. Vui lòng kiểm tra mạng hoặc đảm bảo Backend đang chạy.');
+      } else {
+        setErrorMsg(err?.message || 'Lỗi kết nối tới trợ lý AI. Vui lòng thử lại.');
+      }
     } finally {
       setIsSending(false);
     }
@@ -366,20 +376,20 @@ export const AiChatbotWidget: React.FC<AiChatbotWidgetProps> = ({
       {isOpen && (
         <section
           aria-label="Chatbot AI TNU Market"
-          className="pointer-events-auto w-[calc(100vw-2rem)] sm:w-[390px] h-[72dvh] sm:h-[560px] max-h-[calc(100dvh-6.5rem)] bg-white rounded-3xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden"
+          className="pointer-events-auto w-[calc(100vw-2rem)] sm:w-[390px] h-[72dvh] sm:h-[560px] max-h-[calc(100dvh-6.5rem)] bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden"
         >
           {/* Header */}
-          <div className="bg-gradient-to-r from-emerald-600 to-teal-600 text-white px-4 py-3.5 flex items-center justify-between gap-2 shrink-0">
+          <div className="bg-white border-b border-slate-200/80 text-slate-900 px-4 py-3 flex items-center justify-between gap-2 shrink-0">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-9 h-9 rounded-2xl bg-white/20 backdrop-blur-xs flex items-center justify-center shrink-0">
-                <Bot className="w-5 h-5 text-white" />
+              <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200/60 flex items-center justify-center shrink-0">
+                <Bot className="w-5 h-5" strokeWidth={1.75} />
               </div>
               <div className="min-w-0">
-                <h2 className="text-sm font-bold leading-tight truncate flex items-center gap-1.5">
+                <h2 className="text-sm font-semibold leading-tight truncate flex items-center gap-1.5 text-slate-900">
                   <span>Trợ lý AI TNU Market</span>
-                  <Sparkles className="w-3.5 h-3.5 text-emerald-200 shrink-0" />
+                  <Sparkles className="w-3.5 h-3.5 text-emerald-600 shrink-0" strokeWidth={1.75} />
                 </h2>
-                <p className="text-[11px] text-emerald-100 truncate">
+                <p className="text-[11px] text-slate-500 truncate">
                   {user?.fullName
                     ? `Xin chào, ${user.fullName}`
                     : 'Tư vấn tìm đồ cũ & mẹo mua bán an toàn'}
@@ -393,28 +403,28 @@ export const AiChatbotWidget: React.FC<AiChatbotWidgetProps> = ({
                 onClick={handleClearHistory}
                 disabled={isClearing || isSending || messages.length === 0}
                 title="Xóa lịch sử trò chuyện"
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold bg-white/15 hover:bg-white/25 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-medium text-slate-500 hover:text-slate-800 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
               >
                 {isClearing ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" strokeWidth={1.75} />
                 ) : (
-                  <Trash2 className="w-3.5 h-3.5" />
+                  <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
                 )}
-                <span className="hidden sm:inline">Xóa lịch sử</span>
+                <span className="hidden sm:inline">Xóa</span>
               </button>
               <button
                 type="button"
                 onClick={() => setIsOpen(false)}
                 aria-label="Đóng khung chat AI"
-                className="p-1.5 rounded-xl hover:bg-white/20 transition-colors"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
               >
-                <X className="w-4 h-4" />
+                <X className="w-4 h-4" strokeWidth={1.75} />
               </button>
             </div>
           </div>
 
           {/* Messages Area */}
-          <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3.5 bg-slate-50/70">
+          <div className="flex-1 overflow-y-auto scrollbar-thin px-4 py-4 space-y-3.5 bg-slate-50/70">
             {isLoadingHistory ? (
               <div className="h-full flex flex-col items-center justify-center gap-2 text-xs text-slate-500">
                 <Loader2 className="w-6 h-6 text-emerald-600 animate-spin" />
@@ -598,16 +608,16 @@ export const AiChatbotWidget: React.FC<AiChatbotWidgetProps> = ({
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
         aria-label={isOpen ? 'Đóng trợ lý AI' : 'Mở trợ lý AI TNU Market'}
-        className="pointer-events-auto inline-flex items-center gap-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold px-4 py-3 sm:px-4.5 sm:py-3.5 rounded-full shadow-lg shadow-emerald-700/30 transition-all hover:scale-[1.03] active:scale-[0.98]"
+        className="pointer-events-auto inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-4 py-3 rounded-full shadow-lg shadow-slate-900/15 transition-all hover:shadow-xl active:scale-[0.98]"
       >
         {isOpen ? (
           <>
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" strokeWidth={1.75} />
             <span className="text-xs hidden sm:inline">Đóng chat AI</span>
           </>
         ) : (
           <>
-            <MessageCircle className="w-5 h-5" />
+            <MessageCircle className="w-4 h-4" strokeWidth={1.75} />
             <span className="text-xs">Trợ lý AI</span>
           </>
         )}

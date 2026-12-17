@@ -4,7 +4,6 @@ import type { CampusItem, CategoryItem, Product, FilterState, ChatConversation }
 import {
   DEFAULT_META_CAMPUSES,
   DEFAULT_META_CATEGORIES,
-  TNU_AREAS,
 } from './constants/tnu';
 import { Navbar } from './components/Navbar';
 import { Banner } from './components/Banner';
@@ -20,7 +19,7 @@ import { ProfileModal } from './components/ProfileModal';
 import { AdminModerationModal } from './components/AdminModerationModal';
 import { ChatModal } from './components/ChatModal';
 import { AiChatbotWidget } from './components/AiChatbotWidget';
-import { Loader2, RefreshCw, AlertCircle, ShoppingBag, Heart, MapPin, ShieldCheck, X } from 'lucide-react';
+import { Loader2, RefreshCw, AlertCircle, AlertTriangle, ShoppingBag, Heart, MapPin, X } from 'lucide-react';
 import { API_URL } from './config';
 
 function sortConversations(list: ChatConversation[]): ChatConversation[] {
@@ -66,7 +65,8 @@ export function App() {
 
   const [isViewingFavorites, setIsViewingFavorites] = useState<boolean>(false);
   const [isMyListingsOpen, setIsMyListingsOpen] = useState<boolean>(false);
-  const [isSafeMeetupOpen, setIsSafeMeetupOpen] = useState<boolean>(false);
+  const [hiddenListingsCount, setHiddenListingsCount] = useState<number>(0);
+  const [isHiddenBannerDismissed, setIsHiddenBannerDismissed] = useState<boolean>(false);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [isAdminModalOpen, setIsAdminModalOpen] = useState(false);
 
@@ -333,6 +333,36 @@ export function App() {
     fetchProducts();
   }, [filters.category, filters.campus, filters.search, filters.location, user?.id]);
 
+  // Fetch count of logged-in user's listings currently hidden due to moderation
+  const fetchHiddenListingsCount = useCallback(async () => {
+    const token = localStorage.getItem('tnu_access_token');
+    if (!user?.id || !token) {
+      setHiddenListingsCount(0);
+      return;
+    }
+    try {
+      const res = await fetch(`${API_URL}/api/products/mine`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) return;
+      const data: Product[] = await res.json();
+      if (Array.isArray(data)) {
+        const count = data.filter((item) => item.moderationStatus === 'hidden').length;
+        setHiddenListingsCount(count);
+        if (count === 0) {
+          setIsHiddenBannerDismissed(false);
+        }
+      }
+    } catch {
+      // Bỏ qua lỗi mạng tạm thời
+    }
+  }, [user?.id]);
+
+  useEffect(() => {
+    setIsHiddenBannerDismissed(false);
+    fetchHiddenListingsCount();
+  }, [fetchHiddenListingsCount]);
+
   const handleFilterChange = (newFilters: Partial<FilterState & { hideSold?: boolean; location?: string }>) => {
     setFilters((prev) => ({ ...prev, ...newFilters }));
     if (newFilters.sortBy) {
@@ -425,6 +455,33 @@ export function App() {
     setIsChatOpen(true);
   };
 
+  const handleSelectProductById = useCallback(
+    async (productId: string) => {
+      if (!productId) return;
+      const matched = products.find((item) => item.id === productId);
+      if (matched) {
+        setSelectedProduct(matched);
+        setIsDetailOpen(true);
+        return;
+      }
+      try {
+        const token = localStorage.getItem('tnu_access_token');
+        const headers: Record<string, string> = {};
+        if (token) headers.Authorization = `Bearer ${token}`;
+        const res = await fetch(`${API_URL}/api/products/${productId}`, { headers });
+        if (!res.ok) return;
+        const data: Product = await res.json();
+        if (data?.id) {
+          setSelectedProduct(data);
+          setIsDetailOpen(true);
+        }
+      } catch {
+        // Bỏ qua lỗi mạng khi mở tin dẫn chứng
+      }
+    },
+    [products],
+  );
+
   const totalUnreadMessages = conversations.reduce(
     (sum, conv) => sum + (Number(conv.unreadCount) || 0),
     0,
@@ -442,6 +499,8 @@ export function App() {
     setActiveConversationId(null);
     setConversations([]);
     setUser(null);
+    setHiddenListingsCount(0);
+    setIsHiddenBannerDismissed(false);
     setIsMyListingsOpen(false);
     setIsAdminModalOpen(false);
     setIsProfileModalOpen(false);
@@ -472,36 +531,60 @@ export function App() {
   });
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col font-sans text-slate-900">
+    <div className="min-h-screen bg-slate-50/80 flex flex-col font-sans text-slate-900 antialiased">
       <Navbar
         searchTerm={filters.search}
         onSearchChange={(val) => handleFilterChange({ search: val })}
         favoritesCount={favorites.length}
         unreadMessagesCount={user ? totalUnreadMessages : 0}
+        hiddenListingsCount={user ? hiddenListingsCount : 0}
         onOpenAiModal={() => setIsCreateModalOpen(true)}
         onOpenLoginModal={() => openModal('login')}
         onOpenFavoritesModal={() => setIsViewingFavorites((prev) => !prev)}
         onOpenChatModal={handleOpenChatModal}
         user={user}
         onLogout={handleLogout}
-        onOpenVerifyModal={() => setIsVerifyModalOpen(true)}
         onOpenMyListingsModal={() => setIsMyListingsOpen(true)}
         onOpenProfile={() => setIsProfileModalOpen(true)}
         isViewingFavorites={isViewingFavorites}
         onOpenAdmin={() => setIsAdminModalOpen(true)}
       />
 
-      <Banner
-        onVerifyClick={() => {
-          if (user) {
-            setIsVerifyModalOpen(true);
-          } else {
-            setAuthModalTab('login');
-            setIsAuthModalOpen(true);
-          }
-        }}
-        onOpenSafeMeetup={() => setIsSafeMeetupOpen(true)}
-      />
+      {user && user.role !== 'admin' && hiddenListingsCount > 0 && !isHiddenBannerDismissed && (
+        <div
+          role="alert"
+          className="bg-rose-50/90 text-rose-900 border-b border-rose-200"
+        >
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-2.5 text-xs sm:text-sm">
+            <div className="flex items-start sm:items-center gap-2 min-w-0 flex-1">
+              <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5 sm:mt-0" strokeWidth={1.75} />
+              <p className="font-medium leading-snug">
+                Bạn có <strong className="font-bold tabular-nums">{hiddenListingsCount}</strong> bài đăng đang bị tạm ẩn do vi phạm quy chế. Vui lòng gửi kháng cáo với Quản trị viên trước khi bài bị xóa vĩnh viễn.
+              </p>
+            </div>
+            <div className="flex items-center gap-2 shrink-0 ml-auto">
+              <button
+                type="button"
+                onClick={() => setIsMyListingsOpen(true)}
+                className="bg-rose-600 hover:bg-rose-700 text-white font-semibold px-3 py-1.5 rounded-lg text-xs shadow-xs transition-colors whitespace-nowrap"
+              >
+                Xem &amp; Kháng cáo ngay
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsHiddenBannerDismissed(true)}
+                aria-label="Đóng thông báo cảnh báo"
+                title="Đóng tạm trong phiên này"
+                className="p-1 text-rose-500 hover:text-rose-700 hover:bg-rose-100 rounded-lg transition-colors"
+              >
+                <X className="w-4 h-4" strokeWidth={1.75} />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <Banner />
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex-1 w-full pb-16">
         {filters.location && (
@@ -656,8 +739,11 @@ export function App() {
       {/* Footer */}
       <footer className="bg-white border-t border-slate-200 py-8 text-center text-xs text-slate-500">
         <div className="max-w-7xl mx-auto px-4 space-y-2">
-          <p className="font-semibold text-slate-800 text-sm">🛒 Sàn Chợ Đồ Cũ Sinh Viên Thái Nguyên (TNU Secondhand Marketplace)</p>
-          <p>Nền tảng kết nối giao lưu, thanh lý đồ dùng học tập, phòng trọ cho sinh viên các trường ICTU, TUEE, TNUE, TNUS, TUMP, TUAF, TNUT.</p>
+          <p className="font-semibold text-slate-800 text-sm inline-flex items-center justify-center gap-1.5">
+            <ShoppingBag className="w-4 h-4 text-emerald-600" strokeWidth={1.75} />
+            <span>Sàn Chợ Đồ Cũ Sinh Viên Thái Nguyên (TNU Secondhand Marketplace)</span>
+          </p>
+          <p>Nền tảng kết nối giao lưu, thanh lý đồ dùng học tập, phòng trọ cho sinh viên các trường ICTU, TUEBA, TNUE, TNUS, TUMP, TUAF, TNUT.</p>
           <p className="text-slate-400">© 2026 TNU Secondhand. Phát triển cho Đồ án tốt nghiệp / Demo sản phẩm.</p>
         </div>
       </footer>
@@ -670,8 +756,10 @@ export function App() {
         isFavorite={selectedProduct ? favorites.includes(selectedProduct.id) : false}
         onToggleFavorite={handleToggleFavorite}
         onStartChat={handleStartChat}
+        onSelectProductById={handleSelectProductById}
         onRequireLogin={() => openModal('login')}
         onProductUpdated={fetchProducts}
+        onOpenAdmin={() => setIsAdminModalOpen(true)}
         user={user}
       />
 
@@ -694,8 +782,14 @@ export function App() {
       {/* My Listings Modal */}
       <MyListingsModal
         isOpen={isMyListingsOpen}
-        onClose={() => setIsMyListingsOpen(false)}
-        onProductChange={fetchProducts}
+        onClose={() => {
+          setIsMyListingsOpen(false);
+          fetchHiddenListingsCount();
+        }}
+        onProductChange={() => {
+          fetchProducts();
+          fetchHiddenListingsCount();
+        }}
         categories={categories}
         campuses={campuses}
       />
@@ -704,7 +798,10 @@ export function App() {
       <AdminModerationModal
         isOpen={isAdminModalOpen}
         onClose={() => setIsAdminModalOpen(false)}
-        onActionSuccess={fetchProducts}
+        onActionSuccess={() => {
+          fetchProducts();
+          fetchHiddenListingsCount();
+        }}
         onMetaChange={fetchMeta}
       />
 
@@ -721,6 +818,10 @@ export function App() {
         onOpenMyListings={() => {
           setIsProfileModalOpen(false);
           setIsMyListingsOpen(true);
+        }}
+        onOpenAdmin={() => {
+          setIsProfileModalOpen(false);
+          setIsAdminModalOpen(true);
         }}
       />
 
@@ -752,65 +853,6 @@ export function App() {
           setUser(loggedInUser);
         }}
       />
-
-      {/* Safe Meetup & Area Filter Modal */}
-      {isSafeMeetupOpen && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl border border-slate-200 animate-in fade-in zoom-in duration-200 relative">
-            <button
-              onClick={() => setIsSafeMeetupOpen(false)}
-              className="absolute top-4 right-4 p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-full transition-colors"
-            >
-              <X className="w-5 h-5" />
-            </button>
-            <div className="flex items-center gap-3 mb-6">
-              <div className="w-12 h-12 bg-emerald-100 text-emerald-600 rounded-2xl flex items-center justify-center shadow-inner">
-                <ShieldCheck className="w-6 h-6" />
-              </div>
-              <div>
-                <h2 className="text-xl font-bold text-slate-900">Điểm hẹn giao dịch an toàn & Lọc khu vực</h2>
-                <p className="text-xs text-slate-500">Mẹo giao dịch đồ cũ uy tín cho sinh viên TNU</p>
-              </div>
-            </div>
-
-            {/* 3 Safety Notes */}
-            <div className="space-y-3 mb-6 bg-slate-50 p-4 rounded-2xl border border-slate-200 text-xs text-slate-700">
-              <h3 className="font-bold text-slate-900 mb-2">💡 3 Lưu ý gặp mặt giao dịch an toàn:</h3>
-              <ul className="space-y-2 list-disc list-inside">
-                <li><strong>Nơi công cộng, sáng sủa:</strong> Gặp mặt tại cổng trường, sảnh KTX, quán nước hoặc khu vực đông sinh viên qua lại.</li>
-                <li><strong>Kiểm tra kỹ hàng:</strong> Test chức năng thiết bị, kiểm tra trang giáo trình/đồ dùng trước khi thanh toán tiền mặt hoặc chuyển khoản.</li>
-                <li><strong>Không đi một mình tối muộn:</strong> Hẹn giao dịch vào ban ngày hoặc đi cùng bạn bè đến các khu vực trọ lạ.</li>
-              </ul>
-            </div>
-
-            {/* Quick Area Buttons */}
-            <div className="space-y-3">
-              <label className="text-xs font-bold text-slate-700 uppercase tracking-wider block">
-                Chọn khu vực trọ / KTX để lọc nhanh sản phẩm:
-              </label>
-              <div className="grid grid-cols-2 gap-2">
-                {(campuses.filter((c) => c.type === 'area').length > 0
-                  ? campuses.filter((c) => c.type === 'area').map((c) => c.name)
-                  : TNU_AREAS
-                ).map((area) => (
-                  <button
-                    key={area}
-                    type="button"
-                    onClick={() => {
-                      handleFilterChange({ location: area });
-                      setIsSafeMeetupOpen(false);
-                    }}
-                    className="p-2.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 rounded-xl text-xs font-semibold text-left border border-emerald-200 transition-colors flex items-center justify-between"
-                  >
-                    <span>📍 {area}</span>
-                    <span className="text-[10px] text-emerald-600 font-bold">Lọc ngay</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Verify Student Modal */}
       <VerifyStudentModal

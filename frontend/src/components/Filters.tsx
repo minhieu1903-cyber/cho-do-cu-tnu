@@ -44,12 +44,12 @@ export const Filters: React.FC<FiltersProps> = ({
         }))),
   ];
   return (
-    <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 mb-8">
+    <div className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 mb-7">
       {/* Category Tabs */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-4 mb-4 border-b border-slate-100 scrollbar-thin">
-        <div className="flex items-center gap-1.5 text-slate-500 font-semibold text-sm px-2 shrink-0">
-          <Filter className="w-4 h-4 text-emerald-600" />
-          <span>Danh mục:</span>
+      <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto pb-3.5 mb-3.5 border-b border-slate-100 scrollbar-thin">
+        <div className="flex items-center gap-1.5 text-slate-500 font-medium text-xs sm:text-sm pr-1.5 shrink-0">
+          <Filter className="w-4 h-4 text-slate-400" strokeWidth={1.75} />
+          <span>Danh mục</span>
         </div>
         {categoryNames.map((cat) => {
           const isActive = (cat === 'Tất cả' && !filters.category) || filters.category.toLowerCase() === cat.toLowerCase();
@@ -57,10 +57,10 @@ export const Filters: React.FC<FiltersProps> = ({
             <button
               key={cat}
               onClick={() => onFilterChange({ category: cat === 'Tất cả' ? '' : cat })}
-              className={`px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap transition-all shrink-0 ${
+              className={`px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition-colors shrink-0 border ${
                 isActive
-                  ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-600/30'
-                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                  ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                  : 'bg-slate-50 text-slate-600 border-slate-200/70 hover:bg-slate-100 hover:text-slate-900'
               }`}
             >
               {cat}
@@ -70,11 +70,11 @@ export const Filters: React.FC<FiltersProps> = ({
       </div>
 
       {/* Campus & Sorting & Verified Filter */}
-      <div className="flex flex-col md:flex-row items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
+      <div className="flex flex-col md:flex-row items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
           {/* Campus dropdown */}
-          <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 px-3 py-2 rounded-xl text-sm w-full sm:w-auto">
-            <GraduationCap className="w-4 h-4 text-emerald-600 shrink-0" />
+          <div className="flex items-center gap-2 bg-slate-50 border border-slate-200/80 hover:border-slate-300 px-3 py-2 rounded-xl text-xs sm:text-sm w-full sm:w-auto transition-colors focus-within:bg-white focus-within:border-emerald-500">
+            <GraduationCap className="w-4 h-4 text-slate-400 shrink-0" strokeWidth={1.75} />
             <select
               value={filters.campus}
               onChange={(e) => onFilterChange({ campus: e.target.value })}
@@ -89,8 +89,8 @@ export const Filters: React.FC<FiltersProps> = ({
           </div>
 
           {/* Sort dropdown */}
-          <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 px-3 py-2 rounded-xl text-sm w-full sm:w-auto">
-            <ArrowUpDown className="w-4 h-4 text-emerald-600 shrink-0" />
+          <div className="flex items-center gap-2 bg-slate-50 border border-slate-200/80 hover:border-slate-300 px-3 py-2 rounded-xl text-xs sm:text-sm w-full sm:w-auto transition-colors focus-within:bg-white focus-within:border-emerald-500">
+            <ArrowUpDown className="w-4 h-4 text-slate-400 shrink-0" strokeWidth={1.75} />
             <select
               value={filters.sortBy}
               onChange={(e) => onFilterChange({ sortBy: e.target.value as any })}
@@ -104,28 +104,28 @@ export const Filters: React.FC<FiltersProps> = ({
         </div>
 
         {/* Checkboxes: Hide sold & Verified student */}
-        <div className="flex flex-wrap items-center gap-2.5 self-start md:self-auto">
-          <label className="flex items-center gap-2 cursor-pointer bg-slate-100 hover:bg-slate-200/70 border border-slate-200 px-3.5 py-2 rounded-xl transition-colors">
+        <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
+          <label className="flex items-center gap-2 cursor-pointer bg-slate-50 hover:bg-slate-100 border border-slate-200/80 px-3 py-2 rounded-xl transition-colors">
             <input
               type="checkbox"
               checked={!!(filters as any).hideSold}
               onChange={(e) => onFilterChange({ hideSold: e.target.checked } as any)}
-              className="w-4 h-4 text-emerald-600 rounded border-slate-300 focus:ring-emerald-500 cursor-pointer"
+              className="w-4 h-4 accent-emerald-600 rounded border-slate-300 cursor-pointer"
             />
-            <span className="text-xs sm:text-sm font-semibold text-slate-700">
+            <span className="text-xs font-medium text-slate-700">
               Ẩn sản phẩm đã bán
             </span>
           </label>
 
-          <label className="flex items-center gap-2 cursor-pointer bg-emerald-50 hover:bg-emerald-100/70 border border-emerald-200 px-3.5 py-2 rounded-xl transition-colors">
+          <label className="flex items-center gap-2 cursor-pointer bg-emerald-50/70 hover:bg-emerald-50 border border-emerald-200/80 px-3 py-2 rounded-xl transition-colors">
             <input
               type="checkbox"
               checked={filters.verifiedOnly}
               onChange={(e) => onFilterChange({ verifiedOnly: e.target.checked })}
-              className="w-4 h-4 text-emerald-600 rounded border-emerald-300 focus:ring-emerald-500 cursor-pointer"
+              className="w-4 h-4 accent-emerald-600 rounded border-emerald-300 cursor-pointer"
             />
-            <span className="text-xs sm:text-sm font-semibold text-emerald-900 flex items-center gap-1">
-              <CheckCircle className="w-4 h-4 text-emerald-600" />
+            <span className="text-xs font-medium text-emerald-800 flex items-center gap-1">
+              <CheckCircle className="w-3.5 h-3.5 text-emerald-600" strokeWidth={1.75} />
               Chỉ hiện SV đã xác thực
             </span>
           </label>

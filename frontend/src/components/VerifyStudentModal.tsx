@@ -108,6 +108,8 @@ export const VerifyStudentModal: React.FC<VerifyStudentModalProps> = ({
           onSuccess(data.user);
           onClose();
         }, 3000);
+      } else if (data.user) {
+        onSuccess(data.user);
       }
     } catch (err: any) {
       setError(err.message || 'Không thể xác thực thẻ sinh viên.');

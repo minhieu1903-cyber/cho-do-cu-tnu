@@ -122,23 +122,23 @@ export const AdminVerificationsTab: React.FC<AdminVerificationsTabProps> = ({
   const renderStatusBadge = (status: VerificationStatus) => {
     if (status === 'approved') {
       return (
-        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
-          <CheckCircle2 className="w-3.5 h-3.5" />
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200/70">
+          <CheckCircle2 className="w-3 h-3" strokeWidth={1.75} />
           Đã duyệt
         </span>
       );
     }
     if (status === 'rejected') {
       return (
-        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-red-100 text-red-800 border border-red-200">
-          <XCircle className="w-3.5 h-3.5" />
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-rose-50 text-rose-700 border border-rose-200/70">
+          <XCircle className="w-3 h-3" strokeWidth={1.75} />
           Từ chối
         </span>
       );
     }
     return (
-      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-200">
-        <Clock className="w-3.5 h-3.5" />
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-amber-50 text-amber-700 border border-amber-200/70">
+        <Clock className="w-3 h-3" strokeWidth={1.75} />
         Chờ duyệt
       </span>
     );
@@ -148,43 +148,43 @@ export const AdminVerificationsTab: React.FC<AdminVerificationsTabProps> = ({
     <div className="space-y-4">
       {/* Filter pills */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-lg bg-slate-100/80 border border-slate-200/70">
           {STATUS_FILTERS.map((f) => (
             <button
               key={f.value || 'all'}
               type="button"
               onClick={() => setStatusFilter(f.value)}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold border transition ${
+              className={`px-3 py-1.5 rounded-md text-xs font-medium transition ${
                 statusFilter === f.value
-                  ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
-                  : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100'
+                  ? 'bg-white text-emerald-700 shadow-xs font-semibold border border-slate-200/80'
+                  : 'text-slate-600 hover:text-slate-900 border border-transparent'
               }`}
             >
               {f.label}
             </button>
           ))}
         </div>
-        <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">
-          Tổng: <strong className="text-slate-800 dark:text-slate-200">{items.length}</strong> hồ sơ
+        <span className="text-xs text-slate-500">
+          Tổng: <strong className="font-semibold text-slate-900 tabular-nums">{items.length}</strong> hồ sơ
         </span>
       </div>
 
       {error && (
-        <div className="p-4 bg-red-50 border border-red-200 text-red-700 rounded-xl text-sm flex items-center gap-2">
-          <AlertCircle className="w-4 h-4 shrink-0" />
+        <div className="p-3.5 bg-rose-50 border border-rose-200/80 text-rose-700 rounded-xl text-xs font-medium flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0" strokeWidth={1.75} />
           <span>{error}</span>
         </div>
       )}
 
       {loading ? (
         <div className="flex flex-col items-center justify-center py-14 gap-2 text-slate-500">
-          <Loader2 className="w-7 h-7 animate-spin text-emerald-600" />
+          <Loader2 className="w-5 h-5 animate-spin text-emerald-600" strokeWidth={1.75} />
           <span className="text-xs font-medium">Đang tải danh sách hồ sơ xác thực thẻ SV...</span>
         </div>
       ) : items.length === 0 ? (
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-12 text-center space-y-2">
-          <IdCard className="w-10 h-10 text-slate-300 mx-auto" />
-          <p className="text-sm font-bold text-slate-700 dark:text-slate-200">
+        <div className="bg-slate-50/60 border border-slate-200/80 rounded-xl p-12 text-center space-y-2">
+          <IdCard className="w-8 h-8 text-slate-400 mx-auto" strokeWidth={1.75} />
+          <p className="text-sm font-semibold text-slate-900">
             Chưa có hồ sơ xác thực nào
           </p>
           <p className="text-xs text-slate-500">
@@ -192,7 +192,7 @@ export const AdminVerificationsTab: React.FC<AdminVerificationsTabProps> = ({
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4">
+        <div className="space-y-3">
           {items.map((item) => {
             const imageUrl = item.cardImageUrl || item.signedUrl;
             const displayName = item.user?.fullName || item.ocrResult?.fullName || 'Sinh viên TNU';
@@ -203,7 +203,7 @@ export const AdminVerificationsTab: React.FC<AdminVerificationsTabProps> = ({
             return (
               <div
                 key={item.id}
-                className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col lg:flex-row gap-4"
+                className="bg-white border border-slate-200/80 rounded-xl p-4 flex flex-col lg:flex-row gap-4"
               >
                 {/* Card thumbnail */}
                 <div className="w-full lg:w-52 shrink-0">
@@ -213,64 +213,65 @@ export const AdminVerificationsTab: React.FC<AdminVerificationsTabProps> = ({
                       onClick={() =>
                         setZoomImage({ url: imageUrl, title: `Thẻ SV — ${displayName}` })
                       }
-                      className="relative group w-full aspect-[16/10] rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-100 block"
+                      className="relative group w-full aspect-[16/10] rounded-lg overflow-hidden border border-slate-200/80 bg-slate-50 block"
                     >
                       <img
                         src={imageUrl}
                         alt={`Thẻ SV ${displayName}`}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        className="w-full h-full object-cover"
                       />
-                      <span className="absolute inset-0 bg-slate-900/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5 text-white text-xs font-bold">
-                        <ZoomIn className="w-4 h-4" />
+                      <span className="absolute inset-0 bg-slate-900/45 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5 text-white text-xs font-medium">
+                        <ZoomIn className="w-4 h-4" strokeWidth={1.75} />
                         Phóng to ảnh thẻ
                       </span>
                     </button>
                   ) : (
-                    <div className="w-full aspect-[16/10] rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 flex flex-col items-center justify-center text-slate-400 text-xs gap-1">
-                      <IdCard className="w-6 h-6" />
+                    <div className="w-full aspect-[16/10] rounded-lg border border-dashed border-slate-300 bg-slate-50 flex flex-col items-center justify-center text-slate-400 text-xs gap-1">
+                      <IdCard className="w-5 h-5" strokeWidth={1.75} />
                       <span>Không có link ảnh</span>
                     </div>
                   )}
                 </div>
 
                 {/* Info */}
-                <div className="flex-1 min-w-0 space-y-2.5">
+                <div className="flex-1 min-w-0 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <h4 className="font-bold text-slate-900 dark:text-white text-sm flex items-center gap-1.5">
-                        <User className="w-4 h-4 text-emerald-600" />
+                      <h4 className="font-semibold text-slate-900 text-sm inline-flex items-center gap-1.5">
+                        <User className="w-4 h-4 text-slate-400" strokeWidth={1.75} />
                         <span>{displayName}</span>
                       </h4>
                       {renderStatusBadge(item.status)}
                       {item.user?.isVerified && (
-                        <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">
+                        <span className="text-[11px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200/70 px-2 py-0.5 rounded-md">
                           Đã có tích xanh
                         </span>
                       )}
                     </div>
-                    <span className="text-[11px] text-slate-400">
+                    <span className="text-xs text-slate-400 tabular-nums">
                       {new Date(item.createdAt).toLocaleString('vi-VN')}
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs bg-slate-50 dark:bg-slate-800/60 p-3 rounded-xl border border-slate-100 dark:border-slate-800">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs bg-slate-50 p-3 rounded-lg border border-slate-200/60">
                     <div>
-                      <span className="text-slate-400 block text-[11px]">Email</span>
-                      <span className="font-semibold text-slate-800 dark:text-slate-200 break-all">
+                      <span className="text-slate-500 block text-[11px]">Email</span>
+                      <span className="font-medium text-slate-900 break-all mt-0.5 block">
                         {item.user?.email || '—'}
                       </span>
                     </div>
                     <div>
-                      <span className="text-slate-400 block text-[11px]">MSSV</span>
-                      <span className="font-bold text-slate-900 dark:text-white">
+                      <span className="text-slate-500 block text-[11px]">MSSV</span>
+                      <span className="font-semibold text-slate-900 tabular-nums mt-0.5 block">
                         {displayStudentId}
                       </span>
                     </div>
                     <div>
-                      <span className="text-slate-400 block text-[11px] flex items-center gap-1">
-                        <GraduationCap className="w-3 h-3" /> Trường
+                      <span className="text-slate-500 text-[11px] inline-flex items-center gap-1">
+                        <GraduationCap className="w-3.5 h-3.5" strokeWidth={1.75} />
+                        Trường
                       </span>
-                      <span className="font-semibold text-slate-800 dark:text-slate-200">
+                      <span className="font-medium text-slate-900 mt-0.5 block">
                         {displayUniversity}
                       </span>
                     </div>
@@ -278,56 +279,52 @@ export const AdminVerificationsTab: React.FC<AdminVerificationsTabProps> = ({
 
                   {/* OCR summary */}
                   {item.ocrResult && (
-                    <div className="text-xs bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/80 dark:border-blue-900/50 rounded-xl p-3 space-y-1">
-                      <div className="flex items-center gap-1.5 font-bold text-blue-900 dark:text-blue-200">
-                        <Sparkles className="w-3.5 h-3.5 text-blue-600" />
+                    <div
+                      className={`text-xs border-l-2 bg-slate-50 px-3 py-2 rounded-r-lg space-y-0.5 ${
+                        item.ocrResult.isValidStudentCard
+                          ? 'border-emerald-400'
+                          : 'border-amber-400'
+                      }`}
+                    >
+                      <div className="flex items-center gap-1.5 font-medium text-slate-900">
+                        <Sparkles
+                          className={`w-3.5 h-3.5 shrink-0 ${
+                            item.ocrResult.isValidStudentCard
+                              ? 'text-emerald-600'
+                              : 'text-amber-500'
+                          }`}
+                          strokeWidth={1.75}
+                        />
                         <span>
                           Kết quả AI OCR:{' '}
                           {item.ocrResult.isValidStudentCard ? 'Hợp lệ' : 'Cần QTV kiểm tra'}
                         </span>
                       </div>
                       {item.ocrResult.reason && (
-                        <p className="text-slate-700 dark:text-slate-300 text-[11px]">
-                          {item.ocrResult.reason}
-                        </p>
+                        <p className="text-slate-600 leading-relaxed">{item.ocrResult.reason}</p>
                       )}
                     </div>
                   )}
 
                   {item.adminNote && (
-                    <div className="text-xs bg-slate-100 dark:bg-slate-800 rounded-xl px-3 py-2 text-slate-700 dark:text-slate-300">
-                      <span className="font-bold">Ghi chú QTV:</span> {item.adminNote}
+                    <div className="text-xs border-l-2 border-slate-300 bg-slate-50 rounded-r-lg px-3 py-2 text-slate-700">
+                      <span className="font-medium text-slate-900">Ghi chú QTV: </span>
+                      {item.adminNote}
                     </div>
                   )}
 
                   {/* Actions */}
-                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
                     {imageUrl && (
                       <button
                         type="button"
                         onClick={() =>
                           setZoomImage({ url: imageUrl, title: `Thẻ SV — ${displayName}` })
                         }
-                        className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 inline-flex items-center gap-1.5"
+                        className="px-3 py-1.5 rounded-lg text-xs font-medium bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 transition inline-flex items-center gap-1.5"
                       >
-                        <ZoomIn className="w-3.5 h-3.5" />
+                        <ZoomIn className="w-3.5 h-3.5" strokeWidth={1.75} />
                         Xem ảnh gốc
-                      </button>
-                    )}
-
-                    {item.status !== 'approved' && (
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() => handleReview(item, 'approved')}
-                        className="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition inline-flex items-center gap-1.5 disabled:opacity-50"
-                      >
-                        {isBusy ? (
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        ) : (
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                        )}
-                        Duyệt cấp tích xanh
                       </button>
                     )}
 
@@ -339,10 +336,26 @@ export const AdminVerificationsTab: React.FC<AdminVerificationsTabProps> = ({
                           setRejectTarget(item);
                           setRejectReason(item.adminNote || '');
                         }}
-                        className="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 transition inline-flex items-center gap-1.5 disabled:opacity-50"
+                        className="px-3 py-1.5 rounded-lg text-xs font-medium bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 transition inline-flex items-center gap-1.5 disabled:opacity-50"
                       >
-                        <XCircle className="w-3.5 h-3.5" />
+                        <XCircle className="w-3.5 h-3.5" strokeWidth={1.75} />
                         Từ chối
+                      </button>
+                    )}
+
+                    {item.status !== 'approved' && (
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => handleReview(item, 'approved')}
+                        className="px-3 py-1.5 rounded-lg text-xs font-medium bg-emerald-600 hover:bg-emerald-700 text-white transition inline-flex items-center gap-1.5 disabled:opacity-50"
+                      >
+                        {isBusy ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" strokeWidth={1.75} />
+                        ) : (
+                          <CheckCircle2 className="w-3.5 h-3.5" strokeWidth={1.75} />
+                        )}
+                        Duyệt cấp tích xanh
                       </button>
                     )}
                   </div>
@@ -357,22 +370,20 @@ export const AdminVerificationsTab: React.FC<AdminVerificationsTabProps> = ({
       {zoomImage && (
         <div
           onClick={() => setZoomImage(null)}
-          className="fixed inset-0 z-70 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-70 bg-slate-900/75 backdrop-blur-xs flex items-center justify-center p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="bg-white dark:bg-slate-900 rounded-2xl max-w-3xl w-full overflow-hidden shadow-2xl border border-slate-700"
+            className="bg-white rounded-2xl max-w-3xl w-full overflow-hidden shadow-2xl border border-slate-200"
           >
-            <div className="flex items-center justify-between px-4 py-3 border-b border-slate-200 dark:border-slate-800">
-              <span className="font-bold text-sm text-slate-900 dark:text-white">
-                {zoomImage.title}
-              </span>
+            <div className="flex items-center justify-between px-4 py-3 border-b border-slate-200/80">
+              <span className="font-semibold text-sm text-slate-900">{zoomImage.title}</span>
               <button
                 type="button"
                 onClick={() => setZoomImage(null)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" strokeWidth={1.75} />
               </button>
             </div>
             <div className="p-4 bg-slate-950 flex items-center justify-center max-h-[75vh] overflow-auto">
@@ -388,15 +399,15 @@ export const AdminVerificationsTab: React.FC<AdminVerificationsTabProps> = ({
 
       {/* Reject Reason Modal */}
       {rejectTarget && (
-        <div className="fixed inset-0 z-70 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4">
-            <h4 className="font-bold text-base text-slate-900 dark:text-white flex items-center gap-2">
-              <XCircle className="w-5 h-5 text-red-600" />
+        <div className="fixed inset-0 z-70 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl border border-slate-200 space-y-4">
+            <h4 className="font-semibold text-base text-slate-900 flex items-center gap-2">
+              <XCircle className="w-4 h-4 text-rose-600" strokeWidth={1.75} />
               Từ chối hồ sơ xác thực thẻ SV
             </h4>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-500 leading-relaxed">
               Hồ sơ của{' '}
-              <strong className="text-slate-800 dark:text-slate-200">
+              <strong className="font-semibold text-slate-900">
                 {rejectTarget.user?.fullName || rejectTarget.user?.email}
               </strong>
               . Vui lòng nhập lý do từ chối:
@@ -406,7 +417,7 @@ export const AdminVerificationsTab: React.FC<AdminVerificationsTabProps> = ({
               value={rejectReason}
               onChange={(e) => setRejectReason(e.target.value)}
               placeholder="Ví dụ: Ảnh thẻ bị mờ không đọc được MSSV, thẻ hết hạn..."
-              className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-red-500"
+              className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-rose-400"
             />
             <div className="flex justify-end gap-2">
               <button
@@ -415,7 +426,7 @@ export const AdminVerificationsTab: React.FC<AdminVerificationsTabProps> = ({
                   setRejectTarget(null);
                   setRejectReason('');
                 }}
-                className="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200"
+                className="px-3.5 py-2 rounded-lg text-xs font-medium bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 transition"
               >
                 Hủy
               </button>
@@ -423,7 +434,7 @@ export const AdminVerificationsTab: React.FC<AdminVerificationsTabProps> = ({
                 type="button"
                 disabled={processingId === rejectTarget.id}
                 onClick={() => handleReview(rejectTarget, 'rejected', rejectReason)}
-                className="px-4 py-2 rounded-xl text-xs font-bold bg-red-600 hover:bg-red-700 text-white disabled:opacity-50"
+                className="px-3.5 py-2 rounded-lg text-xs font-medium bg-rose-600 hover:bg-rose-700 text-white transition disabled:opacity-50"
               >
                 Xác nhận từ chối
               </button>

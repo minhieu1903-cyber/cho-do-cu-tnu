@@ -289,52 +289,55 @@ export const AdminMetaTab: React.FC<AdminMetaTabProps> = ({
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {/* Sub-tabs */}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-lg bg-slate-100/80 border border-slate-200/70">
         <button
           type="button"
           onClick={() => setSubTab('categories')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold border inline-flex items-center gap-2 transition ${
+          className={`px-3 py-1.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 transition border ${
             subTab === 'categories'
-              ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
-              : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100'
+              ? 'bg-white text-emerald-700 border-slate-200/80 shadow-xs font-semibold'
+              : 'text-slate-600 hover:text-slate-900 border-transparent'
           }`}
         >
-          <Tag className="w-3.5 h-3.5" />
-          Danh mục sản phẩm ({categories.length})
+          <Tag className="w-3.5 h-3.5" strokeWidth={1.75} />
+          Danh mục sản phẩm
+          <span className="tabular-nums text-[11px] opacity-75">({categories.length})</span>
         </button>
         <button
           type="button"
           onClick={() => setSubTab('campuses')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold border inline-flex items-center gap-2 transition ${
+          className={`px-3 py-1.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 transition border ${
             subTab === 'campuses'
-              ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
-              : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100'
+              ? 'bg-white text-emerald-700 border-slate-200/80 shadow-xs font-semibold'
+              : 'text-slate-600 hover:text-slate-900 border-transparent'
           }`}
         >
-          <GraduationCap className="w-3.5 h-3.5" />
-          Trường ĐH & Khu vực TNU ({campuses.length})
+          <GraduationCap className="w-3.5 h-3.5" strokeWidth={1.75} />
+          Trường ĐH &amp; Khu vực TNU
+          <span className="tabular-nums text-[11px] opacity-75">({campuses.length})</span>
         </button>
       </div>
 
       {error && (
-        <div className="p-4 bg-red-50 border border-red-200 text-red-700 rounded-xl text-sm flex items-center gap-2">
-          <AlertCircle className="w-4 h-4 shrink-0" />
+        <div className="p-3.5 bg-rose-50 border border-rose-200/80 text-rose-700 rounded-xl text-xs font-medium flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0" strokeWidth={1.75} />
           <span>{error}</span>
         </div>
       )}
 
       {loading ? (
-        <div className="flex justify-center py-12">
-          <Loader2 className="w-7 h-7 animate-spin text-emerald-600" />
+        <div className="flex flex-col items-center justify-center py-14 gap-2 text-slate-500">
+          <Loader2 className="w-5 h-5 animate-spin text-emerald-600" strokeWidth={1.75} />
+          <span className="text-xs font-medium">Đang tải danh mục và trường/khu vực...</span>
         </div>
       ) : subTab === 'categories' ? (
         <div className="space-y-4">
           {/* Add Category Form */}
           <form
             onSubmit={handleCreateCategory}
-            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 flex flex-col sm:flex-row gap-3"
+            className="bg-slate-50/70 border border-slate-200/80 rounded-xl p-3.5 flex flex-col sm:flex-row gap-2.5"
           >
             <input
               type="text"
@@ -342,64 +345,66 @@ export const AdminMetaTab: React.FC<AdminMetaTabProps> = ({
               value={newCatName}
               onChange={(e) => setNewCatName(e.target.value)}
               placeholder="Tên danh mục mới (vd: Nhạc cụ)"
-              className="flex-1 px-3.5 py-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:border-emerald-500"
+              className="flex-1 px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500"
             />
             <input
               type="text"
               value={newCatIcon}
               onChange={(e) => setNewCatIcon(e.target.value)}
               placeholder="Icon (tùy chọn, vd: Music)"
-              className="sm:w-44 px-3.5 py-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:border-emerald-500"
+              className="sm:w-44 px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500"
             />
             <button
               type="submit"
               disabled={busyId === 'create-cat'}
-              className="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white inline-flex items-center justify-center gap-1.5 disabled:opacity-50"
+              className="px-3.5 py-2 rounded-lg text-xs font-medium bg-emerald-600 hover:bg-emerald-700 text-white transition inline-flex items-center justify-center gap-1.5 disabled:opacity-50"
             >
-              <Plus className="w-4 h-4" />
+              <Plus className="w-4 h-4" strokeWidth={1.75} />
               Thêm danh mục
             </button>
           </form>
 
           {/* Categories Table */}
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden">
+          <div className="bg-white border border-slate-200/80 rounded-xl overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 dark:bg-slate-800/70 text-slate-500 border-b border-slate-200 dark:border-slate-800">
+                <thead className="bg-slate-50 text-slate-500 border-b border-slate-200/80">
                   <tr>
-                    <th className="px-4 py-3 font-bold">Tên danh mục</th>
-                    <th className="px-4 py-3 font-bold">Slug</th>
-                    <th className="px-4 py-3 font-bold">Icon</th>
-                    <th className="px-4 py-3 font-bold">Trạng thái</th>
-                    <th className="px-4 py-3 font-bold text-right">Thao tác</th>
+                    <th className="px-4 py-3 font-medium">Tên danh mục</th>
+                    <th className="px-4 py-3 font-medium">Slug</th>
+                    <th className="px-4 py-3 font-medium">Icon</th>
+                    <th className="px-4 py-3 font-medium">Trạng thái</th>
+                    <th className="px-4 py-3 font-medium text-right">Thao tác</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                <tbody className="divide-y divide-slate-100">
                   {categories.map((cat) => {
                     const isEditing = editingCatId === cat.id;
                     const isBusy = busyId === cat.id;
                     return (
-                      <tr key={cat.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/30">
-                        <td className="px-4 py-3 font-semibold text-slate-900 dark:text-white">
+                      <tr key={cat.id} className="hover:bg-slate-50/60 transition-colors">
+                        <td className="px-4 py-3 font-medium text-slate-900">
                           {isEditing ? (
                             <input
                               type="text"
                               value={editCatName}
                               onChange={(e) => setEditCatName(e.target.value)}
-                              className="w-full px-2.5 py-1.5 border border-emerald-400 rounded-lg bg-white dark:bg-slate-800"
+                              className="w-full px-2.5 py-1.5 border border-emerald-500 rounded-lg bg-white text-slate-900 focus:outline-none"
                             />
                           ) : (
                             cat.name
                           )}
                         </td>
-                        <td className="px-4 py-3 text-slate-500 font-mono">{cat.slug}</td>
+                        <td className="px-4 py-3 text-slate-500 font-mono text-[11px]">
+                          {cat.slug}
+                        </td>
                         <td className="px-4 py-3 text-slate-500">
                           {isEditing ? (
                             <input
                               type="text"
                               value={editCatIcon}
                               onChange={(e) => setEditCatIcon(e.target.value)}
-                              className="w-28 px-2.5 py-1.5 border border-emerald-400 rounded-lg bg-white dark:bg-slate-800"
+                              className="w-28 px-2.5 py-1.5 border border-emerald-500 rounded-lg bg-white text-slate-900 focus:outline-none"
                             />
                           ) : (
                             cat.icon || '—'
@@ -410,13 +415,17 @@ export const AdminMetaTab: React.FC<AdminMetaTabProps> = ({
                             type="button"
                             disabled={isBusy}
                             onClick={() => handleToggleCategory(cat)}
-                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-bold border transition ${
+                            className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium border transition ${
                               cat.isActive
-                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
-                                : 'bg-slate-100 text-slate-500 border-slate-200 hover:bg-slate-200'
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200/70 hover:bg-emerald-100/70'
+                                : 'bg-slate-100 text-slate-500 border-slate-200/70 hover:bg-slate-200/70'
                             }`}
                           >
-                            {cat.isActive ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
+                            {cat.isActive ? (
+                              <Eye className="w-3 h-3" strokeWidth={1.75} />
+                            ) : (
+                              <EyeOff className="w-3 h-3" strokeWidth={1.75} />
+                            )}
                             {cat.isActive ? 'Đang hiện' : 'Đang ẩn'}
                           </button>
                         </td>
@@ -428,18 +437,18 @@ export const AdminMetaTab: React.FC<AdminMetaTabProps> = ({
                                   type="button"
                                   disabled={isBusy}
                                   onClick={() => handleSaveCategory(cat.id)}
-                                  className="p-1.5 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700"
+                                  className="p-1.5 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 transition"
                                   title="Lưu"
                                 >
-                                  <Save className="w-3.5 h-3.5" />
+                                  <Save className="w-3.5 h-3.5" strokeWidth={1.75} />
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => setEditingCatId(null)}
-                                  className="p-1.5 rounded-lg bg-slate-200 text-slate-700 hover:bg-slate-300"
+                                  className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 transition"
                                   title="Hủy"
                                 >
-                                  <X className="w-3.5 h-3.5" />
+                                  <X className="w-3.5 h-3.5" strokeWidth={1.75} />
                                 </button>
                               </>
                             ) : (
@@ -452,19 +461,19 @@ export const AdminMetaTab: React.FC<AdminMetaTabProps> = ({
                                     setEditCatName(cat.name);
                                     setEditCatIcon(cat.icon || '');
                                   }}
-                                  className="p-1.5 rounded-lg bg-slate-100 text-slate-700 hover:bg-emerald-50 hover:text-emerald-700"
+                                  className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition"
                                   title="Sửa"
                                 >
-                                  <Edit3 className="w-3.5 h-3.5" />
+                                  <Edit3 className="w-3.5 h-3.5" strokeWidth={1.75} />
                                 </button>
                                 <button
                                   type="button"
                                   disabled={isBusy}
                                   onClick={() => handleDeleteCategory(cat)}
-                                  className="p-1.5 rounded-lg bg-red-50 text-red-600 hover:bg-red-100"
+                                  className="p-1.5 rounded-lg bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 transition"
                                   title="Xóa"
                                 >
-                                  <Trash2 className="w-3.5 h-3.5" />
+                                  <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
                                 </button>
                               </>
                             )}
@@ -483,7 +492,7 @@ export const AdminMetaTab: React.FC<AdminMetaTabProps> = ({
           {/* Add Campus Form */}
           <form
             onSubmit={handleCreateCampus}
-            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-4 gap-3"
+            className="bg-slate-50/70 border border-slate-200/80 rounded-xl p-3.5 grid grid-cols-1 sm:grid-cols-4 gap-2.5"
           >
             <input
               type="text"
@@ -491,12 +500,12 @@ export const AdminMetaTab: React.FC<AdminMetaTabProps> = ({
               value={newCampusName}
               onChange={(e) => setNewCampusName(e.target.value)}
               placeholder="Tên trường / khu vực"
-              className="px-3.5 py-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:border-emerald-500"
+              className="px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500"
             />
             <select
               value={newCampusType}
               onChange={(e) => setNewCampusType(e.target.value as CampusType)}
-              className="px-3.5 py-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:border-emerald-500"
+              className="px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 focus:outline-none focus:border-emerald-500"
             >
               <option value="university">Trường Đại học</option>
               <option value="area">Khu vực trọ</option>
@@ -506,44 +515,44 @@ export const AdminMetaTab: React.FC<AdminMetaTabProps> = ({
               value={newCampusAddress}
               onChange={(e) => setNewCampusAddress(e.target.value)}
               placeholder="Địa chỉ (tùy chọn)"
-              className="px-3.5 py-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:border-emerald-500"
+              className="px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500"
             />
             <button
               type="submit"
               disabled={busyId === 'create-campus'}
-              className="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white inline-flex items-center justify-center gap-1.5 disabled:opacity-50"
+              className="px-3.5 py-2 rounded-lg text-xs font-medium bg-emerald-600 hover:bg-emerald-700 text-white transition inline-flex items-center justify-center gap-1.5 disabled:opacity-50"
             >
-              <Plus className="w-4 h-4" />
+              <Plus className="w-4 h-4" strokeWidth={1.75} />
               Thêm địa điểm
             </button>
           </form>
 
           {/* Campuses Table */}
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden">
+          <div className="bg-white border border-slate-200/80 rounded-xl overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 dark:bg-slate-800/70 text-slate-500 border-b border-slate-200 dark:border-slate-800">
+                <thead className="bg-slate-50 text-slate-500 border-b border-slate-200/80">
                   <tr>
-                    <th className="px-4 py-3 font-bold">Tên trường / khu vực</th>
-                    <th className="px-4 py-3 font-bold">Loại</th>
-                    <th className="px-4 py-3 font-bold">Địa chỉ</th>
-                    <th className="px-4 py-3 font-bold">Trạng thái</th>
-                    <th className="px-4 py-3 font-bold text-right">Thao tác</th>
+                    <th className="px-4 py-3 font-medium">Tên trường / khu vực</th>
+                    <th className="px-4 py-3 font-medium">Loại</th>
+                    <th className="px-4 py-3 font-medium">Địa chỉ</th>
+                    <th className="px-4 py-3 font-medium">Trạng thái</th>
+                    <th className="px-4 py-3 font-medium text-right">Thao tác</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                <tbody className="divide-y divide-slate-100">
                   {campuses.map((campus) => {
                     const isEditing = editingCampusId === campus.id;
                     const isBusy = busyId === campus.id;
                     return (
-                      <tr key={campus.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/30">
-                        <td className="px-4 py-3 font-semibold text-slate-900 dark:text-white">
+                      <tr key={campus.id} className="hover:bg-slate-50/60 transition-colors">
+                        <td className="px-4 py-3 font-medium text-slate-900">
                           {isEditing ? (
                             <input
                               type="text"
                               value={editCampusName}
                               onChange={(e) => setEditCampusName(e.target.value)}
-                              className="w-full px-2.5 py-1.5 border border-emerald-400 rounded-lg bg-white dark:bg-slate-800"
+                              className="w-full px-2.5 py-1.5 border border-emerald-500 rounded-lg bg-white text-slate-900 focus:outline-none"
                             />
                           ) : (
                             campus.name
@@ -554,18 +563,20 @@ export const AdminMetaTab: React.FC<AdminMetaTabProps> = ({
                             <select
                               value={editCampusType}
                               onChange={(e) => setEditCampusType(e.target.value as CampusType)}
-                              className="px-2 py-1.5 border border-emerald-400 rounded-lg bg-white dark:bg-slate-800"
+                              className="px-2 py-1.5 border border-emerald-500 rounded-lg bg-white text-slate-900 focus:outline-none"
                             >
                               <option value="university">Trường ĐH</option>
                               <option value="area">Khu vực trọ</option>
                             </select>
                           ) : campus.type === 'university' ? (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 font-semibold">
-                              <GraduationCap className="w-3 h-3" /> Trường ĐH
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] bg-slate-100 text-slate-700 border border-slate-200/80 font-medium">
+                              <GraduationCap className="w-3 h-3" strokeWidth={1.75} />
+                              Trường ĐH
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200 font-semibold">
-                              <MapPin className="w-3 h-3" /> Khu vực trọ
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] bg-amber-50 text-amber-700 border border-amber-200/70 font-medium">
+                              <MapPin className="w-3 h-3" strokeWidth={1.75} />
+                              Khu vực trọ
                             </span>
                           )}
                         </td>
@@ -575,7 +586,7 @@ export const AdminMetaTab: React.FC<AdminMetaTabProps> = ({
                               type="text"
                               value={editCampusAddress}
                               onChange={(e) => setEditCampusAddress(e.target.value)}
-                              className="w-full px-2.5 py-1.5 border border-emerald-400 rounded-lg bg-white dark:bg-slate-800"
+                              className="w-full px-2.5 py-1.5 border border-emerald-500 rounded-lg bg-white text-slate-900 focus:outline-none"
                             />
                           ) : (
                             campus.address || '—'
@@ -586,13 +597,17 @@ export const AdminMetaTab: React.FC<AdminMetaTabProps> = ({
                             type="button"
                             disabled={isBusy}
                             onClick={() => handleToggleCampus(campus)}
-                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-bold border transition ${
+                            className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium border transition ${
                               campus.isActive
-                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
-                                : 'bg-slate-100 text-slate-500 border-slate-200 hover:bg-slate-200'
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200/70 hover:bg-emerald-100/70'
+                                : 'bg-slate-100 text-slate-500 border-slate-200/70 hover:bg-slate-200/70'
                             }`}
                           >
-                            {campus.isActive ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
+                            {campus.isActive ? (
+                              <Eye className="w-3 h-3" strokeWidth={1.75} />
+                            ) : (
+                              <EyeOff className="w-3 h-3" strokeWidth={1.75} />
+                            )}
                             {campus.isActive ? 'Đang hiện' : 'Đang ẩn'}
                           </button>
                         </td>
@@ -604,18 +619,18 @@ export const AdminMetaTab: React.FC<AdminMetaTabProps> = ({
                                   type="button"
                                   disabled={isBusy}
                                   onClick={() => handleSaveCampus(campus.id)}
-                                  className="p-1.5 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700"
+                                  className="p-1.5 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 transition"
                                   title="Lưu"
                                 >
-                                  <Save className="w-3.5 h-3.5" />
+                                  <Save className="w-3.5 h-3.5" strokeWidth={1.75} />
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => setEditingCampusId(null)}
-                                  className="p-1.5 rounded-lg bg-slate-200 text-slate-700 hover:bg-slate-300"
+                                  className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 transition"
                                   title="Hủy"
                                 >
-                                  <X className="w-3.5 h-3.5" />
+                                  <X className="w-3.5 h-3.5" strokeWidth={1.75} />
                                 </button>
                               </>
                             ) : (
@@ -629,19 +644,19 @@ export const AdminMetaTab: React.FC<AdminMetaTabProps> = ({
                                     setEditCampusType(campus.type);
                                     setEditCampusAddress(campus.address || '');
                                   }}
-                                  className="p-1.5 rounded-lg bg-slate-100 text-slate-700 hover:bg-emerald-50 hover:text-emerald-700"
+                                  className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition"
                                   title="Sửa"
                                 >
-                                  <Edit3 className="w-3.5 h-3.5" />
+                                  <Edit3 className="w-3.5 h-3.5" strokeWidth={1.75} />
                                 </button>
                                 <button
                                   type="button"
                                   disabled={isBusy}
                                   onClick={() => handleDeleteCampus(campus)}
-                                  className="p-1.5 rounded-lg bg-red-50 text-red-600 hover:bg-red-100"
+                                  className="p-1.5 rounded-lg bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 transition"
                                   title="Xóa"
                                 >
-                                  <Trash2 className="w-3.5 h-3.5" />
+                                  <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
                                 </button>
                               </>
                             )}

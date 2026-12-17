@@ -17,6 +17,9 @@ import {
   Lock,
   MessageSquare,
   ShieldAlert,
+  ShieldCheck,
+  Eye,
+  EyeOff,
   Calendar,
   Flag,
   AlertCircle,
@@ -28,10 +31,15 @@ import {
   ChevronUp,
   Sparkles,
   Database,
+  Globe,
+  ExternalLink,
+  Search,
+  Package,
 } from 'lucide-react';
 import { API_URL } from '../config';
 import { getProductStatusBadgeClass } from '../constants/tnu';
 import {
+  buildQuickMarketSearchUrls,
   formatVnd,
   getAiProviderBadge,
   normalizeAiPricingMetadata,
@@ -44,8 +52,10 @@ interface ProductDetailModalProps {
   isFavorite: boolean;
   onToggleFavorite: (product: Product, e: React.MouseEvent) => void;
   onStartChat?: (conversation: ChatConversation) => void;
+  onSelectProductById?: (productId: string) => void;
   onRequireLogin?: () => void;
   onProductUpdated?: () => void;
+  onOpenAdmin?: () => void;
   user?: any | null;
 }
 
@@ -64,13 +74,17 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   isFavorite,
   onToggleFavorite,
   onStartChat,
+  onSelectProductById,
   onRequireLogin,
   onProductUpdated,
+  onOpenAdmin,
   user,
 }) => {
+  const isAdmin = user?.role === 'admin';
   const [detailData, setDetailData] = useState<Product | null>(null);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [copied, setCopied] = useState(false);
+  const [phoneRevealed, setPhoneRevealed] = useState(false);
   const [authNotice, setAuthNotice] = useState<string | null>(null);
   const [startingChat, setStartingChat] = useState(false);
 
@@ -97,9 +111,17 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   const [reportError, setReportError] = useState<string | null>(null);
   const [reportSuccessMessage, setReportSuccessMessage] = useState<string | null>(null);
 
+  // Admin moderation quick action state
+  const [showAdminHideForm, setShowAdminHideForm] = useState(false);
+  const [adminHideReason, setAdminHideReason] = useState('Vi phạm quy chế sàn sinh viên TNU');
+  const [adminHiding, setAdminHiding] = useState(false);
+  const [adminActionError, setAdminActionError] = useState<string | null>(null);
+
   useEffect(() => {
     setDetailData(null);
     setCurrentImageIndex(0);
+    setCopied(false);
+    setPhoneRevealed(false);
     setAuthNotice(null);
     setStartingChat(false);
     setSellerRating(product?.sellerRating ?? null);
@@ -115,7 +137,11 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
     setReportDetails('');
     setReportError(null);
     setReportSuccessMessage(null);
-  }, [product?.id, isOpen]);
+    setShowAdminHideForm(false);
+    setAdminHideReason('Vi phạm quy chế sàn sinh viên TNU');
+    setAdminHiding(false);
+    setAdminActionError(null);
+  }, [product?.id, isOpen, user?.id]);
 
   // Fetch full product detail (includes sellerRating, buyerId, unmasked phone when logged in)
   useEffect(() => {
@@ -142,12 +168,12 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [isOpen, product?.id, user?.id]);
+  }, [isOpen, product?.id, user?.id, isAdmin]);
 
   // Fetch review status for this product when logged in
   useEffect(() => {
     const token = localStorage.getItem('tnu_access_token');
-    if (!isOpen || !product?.id || !user?.id || !token) {
+    if (!isOpen || !product?.id || !user?.id || !token || isAdmin) {
       setReviewStatus(null);
       return;
     }
@@ -168,7 +194,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [isOpen, product?.id, user?.id]);
+  }, [isOpen, product?.id, user?.id, isAdmin]);
 
   if (!isOpen || !product) return null;
 
@@ -179,11 +205,15 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
       ? activeProduct.images
       : [fallbackImage];
   const safeImageIndex = currentImageIndex < images.length ? currentImageIndex : 0;
-  const hasSellerPhone = Boolean(activeProduct.sellerPhone && activeProduct.sellerPhone.trim());
-  const isSellerVerified = (activeProduct as any).isSellerVerified === true;
-
+  const rawSellerPhone = activeProduct.sellerPhone?.trim() || '';
   const ownerId = activeProduct.userId;
   const isOwner = Boolean(user?.id && ownerId && String(user.id) === String(ownerId));
+  const isSellerPhoneVisibleToViewer = Boolean(
+    rawSellerPhone && (isOwner || activeProduct.showPhone === true),
+  );
+  const hasSellerPhone = isSellerPhoneVisibleToViewer;
+  const isPhoneMaskedFromServer = rawSellerPhone.includes('*');
+  const isSellerVerified = (activeProduct as any).isSellerVerified === true;
   const aiPricing = normalizeAiPricingMetadata(activeProduct.aiMetadata);
   const aiSuggestedMin = aiPricing?.suggestedMin ?? aiPricing?.priceRange?.min;
   const aiSuggestedMax = aiPricing?.suggestedMax ?? aiPricing?.priceRange?.max;
@@ -199,37 +229,29 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
     return `ĐH ${campus}`;
   };
 
-  const getDisplayPhone = (phone: string) => {
+  const getMaskedPhone = (phone: string) => {
     const clean = phone.replace(/\s+/g, '');
-    if (user || clean.length < 4) return phone;
-    return `${clean.slice(0, -3)}***`;
+    if (clean.includes('*')) return clean;
+    if (clean.length <= 4) return '*'.repeat(clean.length);
+    return `${clean.slice(0, 4)}${'*'.repeat(clean.length - 4)}`;
   };
 
+  const canRevealPhone = Boolean(hasSellerPhone && user && !isAdmin && !isOwner && !isPhoneMaskedFromServer);
+  const isFullPhoneShown = Boolean(hasSellerPhone && (isOwner || (canRevealPhone && phoneRevealed)));
+
   const handleCopyPhone = () => {
-    if (!activeProduct.sellerPhone) return;
-    if (!user) {
-      setAuthNotice('Đăng nhập tài khoản sinh viên TNU để xem SĐT và nhắn Zalo người bán.');
-      return;
-    }
-    const cleanPhone = activeProduct.sellerPhone.replace(/\s+/g, '');
+    if (!rawSellerPhone || !isFullPhoneShown) return;
+    const cleanPhone = rawSellerPhone.replace(/\s+/g, '');
     navigator.clipboard.writeText(cleanPhone);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
 
   const handleOpenZalo = () => {
-    if (!hasSellerPhone) {
+    if (!hasSellerPhone || !isFullPhoneShown) {
       return;
     }
-    if (!user) {
-      if (onRequireLogin) {
-        onRequireLogin();
-      } else {
-        setAuthNotice('Đăng nhập tài khoản sinh viên TNU để xem SĐT và nhắn Zalo người bán.');
-      }
-      return;
-    }
-    const cleanPhone = activeProduct.sellerPhone!.replace(/\s+/g, '');
+    const cleanPhone = rawSellerPhone.replace(/\s+/g, '');
     window.open(`https://zalo.me/${cleanPhone}`, '_blank');
   };
 
@@ -329,6 +351,37 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
     }
   };
 
+  const handleAdminHideProduct = async () => {
+    const token = localStorage.getItem('tnu_access_token') || localStorage.getItem('access_token');
+    if (!token || !isAdmin || adminHiding) return;
+    setAdminHiding(true);
+    setAdminActionError(null);
+    try {
+      const res = await fetch(`${API_URL}/api/products/admin/${activeProduct.id}/moderate`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          status: 'hidden',
+          reason: adminHideReason.trim() || 'Quản trị viên ẩn tin vi phạm quy chế sàn TNU',
+        }),
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData?.message || 'Không thể ẩn tin đăng này.');
+      }
+      setShowAdminHideForm(false);
+      onProductUpdated?.();
+      onClose();
+    } catch (err: any) {
+      setAdminActionError(err?.message || 'Lỗi kết nối khi ẩn tin đăng.');
+    } finally {
+      setAdminHiding(false);
+    }
+  };
+
   const handleSubmitReport = async () => {
     setReportError(null);
     const token = localStorage.getItem('tnu_access_token');
@@ -366,26 +419,26 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="bg-white rounded-3xl max-w-3xl w-full overflow-hidden shadow-2xl border border-slate-200 animate-in fade-in zoom-in duration-200">
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl max-w-3xl w-full overflow-hidden shadow-2xl border border-slate-200">
         {/* Header bar */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
-          <div className="flex items-center gap-2">
-            <span className="bg-emerald-100 text-emerald-800 text-xs font-bold px-3 py-1 rounded-full">
+        <div className="flex items-center justify-between px-5 sm:px-6 py-3.5 border-b border-slate-200/80 bg-white">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="bg-emerald-50 text-emerald-700 border border-emerald-200/80 text-xs font-medium px-2.5 py-0.5 rounded-full truncate">
               {product.category}
             </span>
-            <span className="text-xs text-slate-500 font-medium">Mã: {product.id}</span>
+            <span className="text-xs text-slate-400 font-medium tabular-nums truncate">Mã: {product.id}</span>
           </div>
           <button
             onClick={onClose}
-            className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-full transition-colors"
+            className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg transition-colors shrink-0"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" strokeWidth={1.75} />
           </button>
         </div>
 
         {/* Content Body */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 p-6 max-h-[80vh] overflow-y-auto">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 p-5 sm:p-6 max-h-[82vh] overflow-y-auto scrollbar-thin">
           {/* Left: Image */}
           <div className="space-y-4">
             <div className="space-y-2.5">
@@ -459,10 +512,10 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
             <div className="space-y-4">
               <div>
                 <div className="flex items-center justify-between gap-2 mb-2">
-                  <span className={`text-2xl font-extrabold ${product.status === 'Đã bán' ? 'text-slate-400 line-through' : 'text-emerald-700'}`}>
+                  <span className={`text-2xl font-bold tabular-nums ${product.status === 'Đã bán' ? 'text-slate-400 line-through' : 'text-emerald-700'}`}>
                     {formatPrice(product.price)}
                   </span>
-                  <span className={`text-xs font-bold px-3 py-1 rounded-lg border shrink-0 ${getProductStatusBadgeClass(product.status)}`}>
+                  <span className={`text-xs font-medium px-2.5 py-0.5 rounded-lg border shrink-0 ${getProductStatusBadgeClass(product.status)}`}>
                     {product.status}
                   </span>
                 </div>
@@ -482,8 +535,8 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
               </div>
 
               {/* AI Pricing Reference Card */}
-              {aiPricing && (aiSuggestedMin || aiSuggestedMax || aiPricing.suggestedPrice || aiPricing.comparableCount !== undefined) && (
-                <div className="bg-emerald-50/70 border border-emerald-200/80 rounded-2xl p-3.5 space-y-2 text-xs">
+              {aiPricing && (aiSuggestedMin || aiSuggestedMax || aiPricing.suggestedPrice || aiPricing.comparableCount !== undefined || aiPricing.externalMarket) && (
+                <div className="bg-emerald-50/70 border border-emerald-200/80 rounded-2xl p-3.5 space-y-2.5 text-xs">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-bold text-emerald-900 flex items-center gap-1.5">
                       <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
@@ -502,55 +555,216 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                     })()}
                   </div>
 
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <div>
-                      <span className="text-[11px] text-slate-600 block">Khoảng giá tham khảo</span>
-                      <span className="text-sm font-extrabold text-emerald-700">
-                        {aiSuggestedMin && aiSuggestedMax
-                          ? `${formatVnd(aiSuggestedMin)} – ${formatVnd(aiSuggestedMax)}`
-                          : aiPricing.suggestedPrice
-                            ? formatVnd(aiPricing.suggestedPrice)
-                            : aiSuggestedMin
-                              ? formatVnd(aiSuggestedMin)
-                              : aiSuggestedMax
-                                ? formatVnd(aiSuggestedMax)
-                                : 'Đang cập nhật'}
+                  <div>
+                    <span className="text-[11px] text-slate-600 block">Khoảng giá tham khảo</span>
+                    <span className="text-sm font-extrabold text-emerald-700">
+                      {aiSuggestedMin && aiSuggestedMax
+                        ? `${formatVnd(aiSuggestedMin)} – ${formatVnd(aiSuggestedMax)}`
+                        : aiPricing.suggestedPrice
+                          ? formatVnd(aiPricing.suggestedPrice)
+                          : aiSuggestedMin
+                            ? formatVnd(aiSuggestedMin)
+                            : aiSuggestedMax
+                              ? formatVnd(aiSuggestedMax)
+                              : 'Đang cập nhật'}
+                    </span>
+                  </div>
+
+                  {/* (a) Nội bộ Chợ TNU */}
+                  <div className="bg-white/90 border border-emerald-200/70 rounded-xl p-2.5 space-y-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <span className="text-[11px] font-bold text-slate-800 flex items-center gap-1">
+                        <Database className="w-3 h-3 text-emerald-600 shrink-0" />
+                        <span>Nội bộ Chợ TNU</span>
+                      </span>
+                      <span className="text-[10px] font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                        Đối chiếu {aiPricing.comparableCount ?? 0} tin cùng loại trên sàn
                       </span>
                     </div>
 
-                    {aiPricing.comparableCount !== undefined && (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-800 bg-white border border-emerald-200 px-2.5 py-1 rounded-xl">
-                        <Database className="w-3 h-3 text-emerald-600" />
-                        <span>
-                          {aiPricing.comparableCount > 0
-                            ? `Đối chiếu ${aiPricing.comparableCount} tin cùng loại`
-                            : 'Chưa có tin cùng loại đối chiếu'}
-                        </span>
-                      </span>
-                    )}
-                  </div>
-
-                  {(aiPricing.minPrice || aiPricing.avgPrice || aiPricing.maxPrice) && (
-                    <div className="grid grid-cols-3 gap-1.5 pt-1 text-[11px]">
-                      <div className="bg-white/90 border border-emerald-100 rounded-lg px-2 py-1 text-center">
-                        <span className="text-[10px] text-slate-500 block">MIN</span>
-                        <span className="font-bold text-slate-800">
+                    <div className="grid grid-cols-3 gap-1.5 text-[11px]">
+                      <div className="bg-slate-50 border border-slate-200/70 rounded-lg px-2 py-1 text-center">
+                        <span className="text-[9px] text-slate-500 block font-semibold">MIN</span>
+                        <span className="font-bold text-slate-800 text-[11px]">
                           {aiPricing.minPrice ? formatVnd(aiPricing.minPrice) : '—'}
                         </span>
                       </div>
-                      <div className="bg-white/90 border border-emerald-100 rounded-lg px-2 py-1 text-center">
-                        <span className="text-[10px] text-emerald-700 block">AVG</span>
-                        <span className="font-bold text-emerald-800">
+                      <div className="bg-emerald-50/70 border border-emerald-200/70 rounded-lg px-2 py-1 text-center">
+                        <span className="text-[9px] text-emerald-700 block font-semibold">AVG</span>
+                        <span className="font-bold text-emerald-800 text-[11px]">
                           {aiPricing.avgPrice ? formatVnd(aiPricing.avgPrice) : '—'}
                         </span>
                       </div>
-                      <div className="bg-white/90 border border-emerald-100 rounded-lg px-2 py-1 text-center">
-                        <span className="text-[10px] text-slate-500 block">MAX</span>
-                        <span className="font-bold text-slate-800">
+                      <div className="bg-slate-50 border border-slate-200/70 rounded-lg px-2 py-1 text-center">
+                        <span className="text-[9px] text-slate-500 block font-semibold">MAX</span>
+                        <span className="font-bold text-slate-800 text-[11px]">
                           {aiPricing.maxPrice ? formatVnd(aiPricing.maxPrice) : '—'}
                         </span>
                       </div>
                     </div>
+
+                    {(() => {
+                      const samples = (aiPricing.internalSamples || [])
+                        .filter((sample) => sample.id !== activeProduct.id)
+                        .slice(0, 3);
+                      if (samples.length === 0) return null;
+                      return (
+                        <div className="pt-2 mt-1 border-t border-emerald-100 space-y-1.5">
+                          <span className="block text-[10px] font-bold text-slate-600">
+                            Dẫn chứng nội bộ (Trên Chợ TNU)
+                          </span>
+                          <div className="space-y-1.5">
+                            {samples.map((sample) => {
+                              const content = (
+                                <>
+                                  {sample.image ? (
+                                    <img
+                                      src={sample.image}
+                                      alt={sample.title}
+                                      className="w-9 h-9 rounded-md object-cover shrink-0 border border-slate-100 bg-slate-100"
+                                    />
+                                  ) : (
+                                    <div className="w-9 h-9 rounded-md shrink-0 border border-slate-200 bg-slate-100 flex items-center justify-center text-slate-400">
+                                      <Package className="w-4 h-4" />
+                                    </div>
+                                  )}
+                                  <div className="min-w-0 flex-1 space-y-0.5 text-left">
+                                    <p className="text-[11px] font-semibold text-slate-800 truncate" title={sample.title}>
+                                      {sample.title}
+                                    </p>
+                                    <div className="flex items-center justify-between gap-1.5">
+                                      <span className="text-[11px] font-extrabold text-emerald-700 shrink-0">
+                                        {formatVnd(sample.price)}
+                                      </span>
+                                      <span
+                                        className={`text-[9px] font-bold px-1.5 py-0.5 rounded border shrink-0 leading-none ${getProductStatusBadgeClass(sample.status)}`}
+                                      >
+                                        {sample.status}
+                                      </span>
+                                    </div>
+                                  </div>
+                                </>
+                              );
+
+                              return onSelectProductById ? (
+                                <button
+                                  key={sample.id}
+                                  type="button"
+                                  onClick={() => onSelectProductById(sample.id)}
+                                  className="w-full flex items-center gap-2 bg-slate-50/80 hover:bg-emerald-50 border border-slate-200/80 hover:border-emerald-300 rounded-lg p-1.5 transition-colors cursor-pointer"
+                                  title={`Xem chi tiết: ${sample.title}`}
+                                >
+                                  {content}
+                                </button>
+                              ) : (
+                                <div
+                                  key={sample.id}
+                                  className="flex items-center gap-2 bg-slate-50/80 border border-slate-200/80 rounded-lg p-1.5"
+                                >
+                                  {content}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })()}
+                  </div>
+
+                  {/* (b) Thị trường bên ngoài (Web) */}
+                  <div className="bg-sky-50/70 border border-sky-200/80 rounded-xl p-2.5 space-y-1.5">
+                    <span className="text-[11px] font-bold text-sky-900 flex items-center gap-1">
+                      <Globe className="w-3 h-3 text-sky-600 shrink-0" />
+                      <span>Thị trường bên ngoài (Web)</span>
+                    </span>
+
+                    {aiPricing.externalMarket ? (
+                      <div className="space-y-1.5">
+                        {(aiPricing.externalMarket.minPrice || aiPricing.externalMarket.maxPrice) && (
+                          <div className="text-[11px] font-extrabold text-sky-900 bg-white/90 border border-sky-200/70 rounded-lg px-2 py-1">
+                            {aiPricing.externalMarket.minPrice && aiPricing.externalMarket.maxPrice
+                              ? `${formatVnd(aiPricing.externalMarket.minPrice)} – ${formatVnd(aiPricing.externalMarket.maxPrice)}`
+                              : formatVnd(
+                                  (aiPricing.externalMarket.minPrice ?? aiPricing.externalMarket.maxPrice)!,
+                                )}
+                          </div>
+                        )}
+                        {aiPricing.externalMarket.summary && (
+                          <p className="text-[11px] text-slate-700 leading-snug">
+                            {aiPricing.externalMarket.summary}
+                          </p>
+                        )}
+                      </div>
+                    ) : (
+                      <p className="text-[11px] text-slate-500 italic">
+                        Tham chiếu nội bộ sàn &amp; phân tích AI
+                      </p>
+                    )}
+
+                    {(() => {
+                      const verifiedSources = aiPricing.externalMarket?.sources?.slice(0, 3) || [];
+                      if (verifiedSources.length > 0) {
+                        return (
+                          <div className="pt-1.5 mt-1 border-t border-sky-200/70 space-y-1">
+                            <span className="block text-[10px] font-bold text-sky-800">
+                              Dẫn chứng ngoài web
+                            </span>
+                            <div className="flex flex-wrap gap-1">
+                              {verifiedSources.map((src, idx) => (
+                                <a
+                                  key={`${src.url}-${idx}`}
+                                  href={src.url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 px-2 py-1 bg-white hover:bg-sky-100 text-sky-800 rounded-md border border-sky-200 transition-colors text-[10px] font-medium max-w-full"
+                                  title={src.title}
+                                >
+                                  <span className="truncate max-w-[170px]">{src.title}</span>
+                                  <ExternalLink className="w-2.5 h-2.5 shrink-0" />
+                                </a>
+                              ))}
+                            </div>
+                          </div>
+                        );
+                      }
+                      const { googleUrl, chototUrl } = buildQuickMarketSearchUrls(
+                        activeProduct.title || product.title,
+                      );
+                      return (
+                        <div className="pt-1.5 mt-1 border-t border-sky-200/70 space-y-1.5">
+                          <span className="flex items-center gap-1 text-[10px] font-bold text-sky-800">
+                            <Search className="w-2.5 h-2.5 shrink-0" />
+                            <span>Tra cứu thêm giá thị trường</span>
+                          </span>
+                          <div className="flex flex-wrap gap-1.5">
+                            <a
+                              href={googleUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 px-2 py-1 bg-white hover:bg-sky-100 text-sky-800 rounded-md border border-sky-200 transition-colors text-[10px] font-semibold"
+                            >
+                              <span>Google Search</span>
+                              <ExternalLink className="w-2.5 h-2.5 shrink-0" />
+                            </a>
+                            <a
+                              href={chototUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 px-2 py-1 bg-white hover:bg-amber-50 text-amber-800 rounded-md border border-amber-200 transition-colors text-[10px] font-semibold"
+                            >
+                              <span>Chợ Tốt</span>
+                              <ExternalLink className="w-2.5 h-2.5 shrink-0" />
+                            </a>
+                          </div>
+                        </div>
+                      );
+                    })()}
+                  </div>
+
+                  {aiPricing.reason && (
+                    <p className="text-[11px] text-slate-700 leading-snug bg-white/70 border border-emerald-100 rounded-lg px-2.5 py-1.5">
+                      {aiPricing.reason}
+                    </p>
                   )}
 
                   <p className="text-[10px] text-slate-500 leading-snug">
@@ -614,7 +828,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                         : 'Thành viên Chợ Đồ Cũ Đại học Thái Nguyên'}
                     </span>
 
-                    {ownerId && (
+                    {ownerId && !isAdmin && (
                       <button
                         type="button"
                         onClick={handleToggleSellerReviews}
@@ -637,36 +851,98 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                     )}
                   </div>
                   {hasSellerPhone ? (
-                    <div
-                      onClick={handleCopyPhone}
-                      className="flex items-center gap-1.5 bg-white px-3.5 py-2 rounded-xl text-xs font-bold text-emerald-800 shadow-sm border border-emerald-200 cursor-pointer hover:bg-emerald-50 transition-all relative group shrink-0"
-                      title={user ? 'Bấm để sao chép số điện thoại' : 'Đăng nhập để xem đầy đủ SĐT'}
-                    >
-                      {user ? (
+                    isOwner ? (
+                      <div className="flex flex-col items-end gap-1 shrink-0">
+                        <div
+                          onClick={handleCopyPhone}
+                          className="flex items-center gap-1.5 bg-white px-3 py-2 rounded-xl text-xs font-bold text-emerald-800 shadow-sm border border-emerald-200 cursor-pointer hover:bg-emerald-50 transition-all relative group"
+                          title="Bấm để sao chép số điện thoại"
+                        >
+                          <Phone className="w-3.5 h-3.5 text-emerald-600" />
+                          <span className="tabular-nums">{rawSellerPhone}</span>
+                          {copied && (
+                            <span className="absolute -top-8 right-0 bg-slate-900 text-white text-[10px] font-bold px-2 py-1 rounded shadow z-10 whitespace-nowrap">
+                              Đã sao chép
+                            </span>
+                          )}
+                        </div>
+                        {activeProduct.showPhone === false && (
+                          <span className="text-[10px] text-slate-500 italic">Đang ẩn với người mua</span>
+                        )}
+                      </div>
+                    ) : !user ? (
+                      <div className="flex flex-col items-end gap-1.5 shrink-0">
+                        <div className="inline-flex items-center gap-1.5 bg-white px-3 py-1.5 rounded-xl text-xs font-bold text-slate-700 border border-slate-200 tabular-nums">
+                          <Lock className="w-3.5 h-3.5 text-amber-600" />
+                          <span>{getMaskedPhone(rawSellerPhone)}</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (onRequireLogin) {
+                              onRequireLogin();
+                            } else {
+                              setAuthNotice('Đăng nhập tài khoản sinh viên TNU để xem SĐT người bán.');
+                            }
+                          }}
+                          className="text-[11px] font-semibold text-emerald-700 hover:text-emerald-800 underline underline-offset-2"
+                        >
+                          Đăng nhập để xem SĐT
+                        </button>
+                      </div>
+                    ) : isAdmin ? (
+                      <div className="flex flex-col items-end gap-1 shrink-0">
+                        <div className="inline-flex items-center gap-1.5 bg-white px-3 py-1.5 rounded-xl text-xs font-bold text-slate-700 border border-slate-200 tabular-nums">
+                          <Lock className="w-3.5 h-3.5 text-slate-500" />
+                          <span>{getMaskedPhone(rawSellerPhone)}</span>
+                        </div>
+                        <span className="text-[10px] text-slate-500 italic text-right">
+                          Che theo chính sách bảo vệ dữ liệu cá nhân
+                        </span>
+                      </div>
+                    ) : phoneRevealed && !isPhoneMaskedFromServer ? (
+                      <div
+                        onClick={handleCopyPhone}
+                        className="flex items-center gap-1.5 bg-white px-3.5 py-2 rounded-xl text-xs font-bold text-emerald-800 shadow-sm border border-emerald-200 cursor-pointer hover:bg-emerald-50 transition-all relative group shrink-0"
+                        title="Bấm để sao chép số điện thoại"
+                      >
                         <Phone className="w-3.5 h-3.5 text-emerald-600" />
-                      ) : (
-                        <Lock className="w-3.5 h-3.5 text-amber-600" />
-                      )}
-                      <span>{getDisplayPhone(activeProduct.sellerPhone!)}</span>
-                      {copied ? (
-                        <span className="absolute -top-8 right-0 bg-slate-900 text-white text-[10px] font-bold px-2 py-1 rounded shadow animate-in fade-in z-10 whitespace-nowrap">
-                          Đã sao chép
-                        </span>
-                      ) : (
-                        <span className="text-[10px] text-emerald-600 font-normal opacity-0 group-hover:opacity-100 transition-opacity">
-                          {user ? '(Click sao chép)' : '(Đăng nhập để xem)'}
-                        </span>
-                      )}
-                    </div>
+                        <span className="tabular-nums">{rawSellerPhone}</span>
+                        {copied ? (
+                          <span className="absolute -top-8 right-0 bg-slate-900 text-white text-[10px] font-bold px-2 py-1 rounded shadow animate-in fade-in z-10 whitespace-nowrap">
+                            Đã sao chép
+                          </span>
+                        ) : (
+                          <span className="text-[10px] text-emerald-600 font-normal opacity-0 group-hover:opacity-100 transition-opacity">
+                            (Click sao chép)
+                          </span>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="flex flex-col items-end gap-1.5 shrink-0">
+                        <div className="inline-flex items-center gap-1.5 bg-white px-3 py-1.5 rounded-xl text-xs font-bold text-slate-700 border border-slate-200 tabular-nums">
+                          <Phone className="w-3.5 h-3.5 text-emerald-600" />
+                          <span>{getMaskedPhone(rawSellerPhone)}</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setPhoneRevealed(true)}
+                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 hover:text-emerald-800 bg-white hover:bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg transition-colors"
+                        >
+                          <Eye className="w-3 h-3" />
+                          <span>Hiện SĐT liên hệ</span>
+                        </button>
+                      </div>
+                    )
                   ) : (
-                    <span className="text-xs text-slate-500 italic bg-white/80 px-3 py-1.5 rounded-xl border border-slate-200 shrink-0">
-                      Chưa cung cấp SĐT
+                    <span className="text-[11px] text-slate-600 italic bg-white/80 px-3 py-1.5 rounded-xl border border-slate-200 text-right max-w-[200px] leading-snug shrink-0">
+                      Người bán ưu tiên nhắn tin qua hệ thống để bảo mật SĐT
                     </span>
                   )}
                 </div>
 
                 {/* Expandable Seller Reviews List */}
-                {showSellerReviews && (
+                {!isAdmin && showSellerReviews && (
                   <div className="pt-2.5 border-t border-emerald-200/70 space-y-2 max-h-52 overflow-y-auto">
                     {loadingSellerReviews ? (
                       <div className="flex items-center justify-center py-4 gap-2 text-xs text-slate-500">
@@ -719,7 +995,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
               </div>
 
               {/* Product Review Section (for confirmed buyer or existing review) */}
-              {reviewStatus?.existingReview && (
+              {!isAdmin && reviewStatus?.existingReview && (
                 <div className="bg-amber-50/70 border border-amber-200 rounded-2xl p-3.5 space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-bold text-amber-900 flex items-center gap-1.5">
@@ -751,7 +1027,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                 </div>
               )}
 
-              {user && reviewStatus?.canReview && !reviewStatus.existingReview && (
+              {!isAdmin && user && reviewStatus?.canReview && !reviewStatus.existingReview && (
                 <div className="bg-amber-50/70 border border-amber-200 rounded-2xl p-3.5 space-y-2.5">
                   {!showReviewForm ? (
                     <div className="flex items-center justify-between gap-2">
@@ -849,8 +1125,8 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                 </div>
               )}
 
-              {/* Report Section - Hidden if viewer is author */}
-              {!isOwner && (
+              {/* Report Section - Hidden if viewer is author or admin */}
+              {!isOwner && !isAdmin && (
                 <div className="pt-2 border-t border-slate-100">
                   {!showReportForm && !reportSuccessMessage && (
                     <button
@@ -866,17 +1142,17 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                   )}
 
                   {reportSuccessMessage && (
-                    <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs font-semibold flex items-center gap-2">
-                      <span>✅</span>
+                    <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs font-medium flex items-center gap-2">
+                      <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0" strokeWidth={1.75} />
                       <span>{reportSuccessMessage}</span>
                     </div>
                   )}
 
                   {showReportForm && (
-                    <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3 animate-in fade-in duration-150">
+                    <div className="bg-slate-50/80 border border-slate-200 rounded-xl p-4 space-y-3">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                          <Flag className="w-3.5 h-3.5 text-red-600" />
+                        <span className="text-xs font-semibold text-slate-800 flex items-center gap-1.5">
+                          <Flag className="w-3.5 h-3.5 text-rose-600" strokeWidth={1.75} />
                           Báo cáo vi phạm tin đăng
                         </span>
                         <button
@@ -884,9 +1160,10 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                             setShowReportForm(false);
                             setReportError(null);
                           }}
-                          className="text-slate-400 hover:text-slate-600 text-xs font-bold"
+                          className="inline-flex items-center gap-1 text-slate-500 hover:text-slate-700 text-xs font-medium"
                         >
-                          ✕ Hủy
+                          <X className="w-3.5 h-3.5" strokeWidth={1.75} />
+                          <span>Hủy</span>
                         </button>
                       </div>
 
@@ -950,63 +1227,156 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
             </div>
 
             {/* Action Buttons */}
-            <div className="flex items-center gap-2.5 pt-4 border-t border-slate-100">
-              <button
-                onClick={(e) => onToggleFavorite(activeProduct, e)}
-                className={`p-3 rounded-xl border transition-colors flex items-center justify-center shrink-0 ${
-                  isFavorite
-                    ? 'bg-red-50 border-red-200 text-red-500'
-                    : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
-                }`}
-                title={isFavorite ? 'Bỏ yêu thích' : 'Lưu yêu thích'}
-              >
-                <Heart className={`w-5 h-5 ${isFavorite ? 'fill-current' : ''}`} />
-              </button>
-
-              {isOwner ? (
-                <div className="flex-1 text-center text-xs font-semibold text-slate-500 bg-slate-100 border border-slate-200 py-3 px-4 rounded-xl">
-                  Đây là tin đăng của bạn
+            {isAdmin ? (
+              <div className="pt-4 border-t border-slate-100 space-y-2.5">
+                <div className="flex items-center justify-between gap-2 bg-amber-50/80 border border-amber-200/80 rounded-xl px-3.5 py-2 text-xs text-amber-900">
+                  <span className="inline-flex items-center gap-1.5 font-semibold">
+                    <ShieldCheck className="w-4 h-4 text-amber-600 shrink-0" strokeWidth={1.75} />
+                    <span>Chế độ Quản trị viên</span>
+                  </span>
+                  <span className="text-[11px] text-amber-700">Thao tác kiểm duyệt nhanh</span>
                 </div>
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    disabled={startingChat || !ownerId}
-                    onClick={handleStartDirectChat}
-                    className={`flex-1 font-bold py-3 px-4 rounded-xl flex items-center justify-center gap-2 transition-all ${
-                      ownerId
-                        ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-md shadow-emerald-600/30 disabled:opacity-60'
-                        : 'bg-slate-200 text-slate-500 cursor-not-allowed'
-                    }`}
-                  >
-                    {startingChat ? (
-                      <Loader2 className="w-5 h-5 animate-spin" />
-                    ) : (
-                      <MessageSquare className="w-5 h-5" />
-                    )}
-                    <span>
-                      {!ownerId
-                        ? 'Chưa hỗ trợ nhắn tin'
-                        : user
-                          ? 'Nhắn tin trực tiếp'
-                          : 'Đăng nhập để nhắn tin'}
-                    </span>
-                  </button>
 
-                  {hasSellerPhone && (
+                {adminActionError && (
+                  <div className="p-2.5 bg-red-50 border border-red-200 text-red-700 rounded-xl text-xs flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0 text-red-500" />
+                    <span>{adminActionError}</span>
+                  </div>
+                )}
+
+                {showAdminHideForm ? (
+                  <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2.5">
+                    <label className="block text-[11px] font-semibold text-slate-700">
+                      Lý do ẩn tin vi phạm
+                    </label>
+                    <input
+                      type="text"
+                      value={adminHideReason}
+                      onChange={(e) => setAdminHideReason(e.target.value)}
+                      placeholder="Nhập lý do ẩn tin..."
+                      className="w-full text-xs bg-white border border-slate-200 rounded-lg px-3 py-2 text-slate-800 focus:outline-none focus:border-rose-400"
+                    />
+                    <div className="flex items-center justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowAdminHideForm(false);
+                          setAdminActionError(null);
+                        }}
+                        className="px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-200/70 rounded-lg transition-colors"
+                      >
+                        Hủy
+                      </button>
+                      <button
+                        type="button"
+                        disabled={adminHiding}
+                        onClick={handleAdminHideProduct}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs font-semibold rounded-lg transition-colors"
+                      >
+                        {adminHiding ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <EyeOff className="w-3.5 h-3.5" />
+                        )}
+                        <span>Xác nhận ẩn tin</span>
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-2.5">
                     <button
                       type="button"
-                      onClick={handleOpenZalo}
-                      className="px-4 py-3 rounded-xl border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors shrink-0"
-                      title="Liên hệ phụ qua Zalo"
+                      onClick={() => {
+                        setAdminActionError(null);
+                        setShowAdminHideForm(true);
+                      }}
+                      className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition-colors"
                     >
-                      <Phone className="w-4 h-4" />
-                      <span>Zalo</span>
+                      <EyeOff className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+                      <span>Ẩn tin vi phạm</span>
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onOpenAdmin?.();
+                      }}
+                      className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs transition-colors"
+                    >
+                      <ShieldCheck className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+                      <span>Mở Bảng Quản trị</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="pt-3 border-t border-slate-100 space-y-2.5">
+                <p className="text-[11px] text-amber-800 bg-amber-50/70 border border-amber-200/70 rounded-xl px-3 py-1.5 flex items-center gap-1.5 leading-snug">
+                  <ShieldCheck className="w-3.5 h-3.5 text-amber-600 shrink-0" strokeWidth={1.75} />
+                  <span>
+                    Ưu tiên kiểm tra hàng và giao dịch trực tiếp tại khuôn viên trường / KTX / khu trọ TNU, không chuyển khoản cọc trước
+                  </span>
+                </p>
+
+                <div className="flex items-center gap-2.5">
+                  <button
+                    onClick={(e) => onToggleFavorite(activeProduct, e)}
+                    className={`p-3 rounded-xl border transition-colors flex items-center justify-center shrink-0 ${
+                      isFavorite
+                        ? 'bg-red-50 border-red-200 text-red-500'
+                        : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                    }`}
+                    title={isFavorite ? 'Bỏ yêu thích' : 'Lưu yêu thích'}
+                  >
+                    <Heart className={`w-5 h-5 ${isFavorite ? 'fill-current' : ''}`} />
+                  </button>
+
+                  {isOwner ? (
+                    <div className="flex-1 text-center text-xs font-semibold text-slate-500 bg-slate-100 border border-slate-200 py-3 px-4 rounded-xl">
+                      Đây là tin đăng của bạn
+                    </div>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        disabled={startingChat || !ownerId}
+                        onClick={handleStartDirectChat}
+                        className={`flex-1 font-bold py-3 px-4 rounded-xl flex items-center justify-center gap-2 transition-all ${
+                          ownerId
+                            ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-md shadow-emerald-600/30 disabled:opacity-60'
+                            : 'bg-slate-200 text-slate-500 cursor-not-allowed'
+                        }`}
+                      >
+                        {startingChat ? (
+                          <Loader2 className="w-5 h-5 animate-spin" />
+                        ) : (
+                          <MessageSquare className="w-5 h-5" />
+                        )}
+                        <span>
+                          {!ownerId
+                            ? 'Chưa hỗ trợ nhắn tin'
+                            : user
+                              ? 'Nhắn tin trực tiếp 1–1'
+                              : 'Đăng nhập để nhắn tin'}
+                        </span>
+                      </button>
+
+                      {isFullPhoneShown && (
+                        <button
+                          type="button"
+                          onClick={handleOpenZalo}
+                          className="px-4 py-3 rounded-xl border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors shrink-0"
+                          title="Liên hệ phụ qua Zalo"
+                        >
+                          <Phone className="w-4 h-4" />
+                          <span>Zalo</span>
+                        </button>
+                      )}
+                    </>
                   )}
-                </>
-              )}
-            </div>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>
