@@ -1,5 +1,5 @@
 import React from 'react';
-import { Sparkles, Heart, User, Search, ShoppingBag, CheckCircle2, ShieldCheck, LogOut, MessageCircle } from 'lucide-react';
+import { Sparkles, Heart, User, Search, ShoppingBag, CheckCircle2, ShieldCheck, LogOut, MessageCircle, ClipboardList } from 'lucide-react';
 
 interface NavbarProps {
   searchTerm: string;
@@ -40,16 +40,17 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   return (
     <header className="bg-white/90 backdrop-blur-md border-b border-slate-200/80 sticky top-0 z-40">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-[68px] flex items-center justify-between gap-3 sm:gap-4">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-14 sm:h-[68px] flex items-center justify-between gap-1.5 sm:gap-3 lg:gap-4">
         {/* Logo & Brand */}
-        <div className="flex items-center gap-2.5 sm:gap-3 cursor-pointer shrink-0">
-          <div className="w-10 h-10 bg-emerald-600 rounded-xl flex items-center justify-center text-white shadow-xs">
-            <ShoppingBag className="w-5 h-5" strokeWidth={1.75} />
+        <div className="flex items-center gap-1.5 sm:gap-3 cursor-pointer shrink-0 min-w-0">
+          <div className="w-8 h-8 sm:w-10 sm:h-10 bg-emerald-600 rounded-lg sm:rounded-xl flex items-center justify-center text-white shadow-xs shrink-0">
+            <ShoppingBag className="w-4 h-4 sm:w-5 sm:h-5" strokeWidth={1.75} />
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <span className="font-bold text-base sm:text-lg text-slate-900 tracking-tight whitespace-nowrap">
-                Chợ Đồ Cũ TNU
+              <span className="font-bold text-sm sm:text-lg text-slate-900 tracking-tight whitespace-nowrap">
+                <span className="sm:hidden">Chợ TNU</span>
+                <span className="hidden sm:inline">Chợ Đồ Cũ TNU</span>
               </span>
               <span className="hidden lg:inline-flex items-center bg-emerald-50 text-emerald-700 border border-emerald-200/70 text-[11px] font-medium px-2 py-0.5 rounded-full">
                 Thái Nguyên
@@ -79,23 +80,25 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
 
         {/* Action Buttons */}
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <div className="flex items-center gap-1 sm:gap-2 shrink-0">
           {isAdmin ? (
             <button
               onClick={onOpenAdmin}
-              className="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold shadow-xs transition-colors"
+              className="inline-flex items-center gap-1 sm:gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold shadow-xs transition-colors"
               title="Mở Bảng Quản trị hệ thống"
             >
               <ShieldCheck className="w-4 h-4 shrink-0" strokeWidth={1.75} />
-              <span>Bảng Quản trị</span>
+              <span className="sm:hidden">Quản trị</span>
+              <span className="hidden sm:inline">Bảng Quản trị</span>
             </button>
           ) : (
             <>
               {/* Primary CTA (only solid emerald highlight in header) */}
               <button
                 onClick={onOpenAiModal}
-                className="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold shadow-xs transition-colors"
+                className="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white p-2 sm:px-3.5 sm:py-2 rounded-xl text-xs sm:text-sm font-semibold shadow-xs transition-colors"
                 title="Đăng tin thanh lý bằng AI"
+                aria-label="Đăng tin"
               >
                 <Sparkles className="w-4 h-4 shrink-0" strokeWidth={1.75} />
                 <span className="hidden sm:inline">Đăng tin</span>
@@ -105,8 +108,9 @@ export const Navbar: React.FC<NavbarProps> = ({
               <div className="flex items-center gap-0.5 sm:gap-1 pl-1 sm:pl-1.5 border-l border-slate-200/80">
                 <button
                   onClick={onOpenChatModal}
-                  className="relative inline-flex items-center gap-1.5 p-2 sm:px-2.5 sm:py-2 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors"
+                  className="relative inline-flex items-center gap-1.5 p-1.5 sm:px-2.5 sm:py-2 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors"
                   title="Tin nhắn trao đổi"
+                  aria-label="Tin nhắn trao đổi"
                 >
                   <MessageCircle className="w-[18px] h-[18px]" strokeWidth={1.75} />
                   <span className="hidden xl:inline text-sm font-medium">Tin nhắn</span>
@@ -119,12 +123,13 @@ export const Navbar: React.FC<NavbarProps> = ({
 
                 <button
                   onClick={onOpenFavoritesModal}
-                  className={`relative p-2 rounded-xl transition-colors ${
+                  className={`relative p-1.5 sm:p-2 rounded-xl transition-colors ${
                     isViewingFavorites
                       ? 'bg-rose-50 text-rose-600'
                       : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
                   }`}
                   title={isViewingFavorites ? 'Đang xem tin đã lưu' : 'Sản phẩm yêu thích'}
+                  aria-label="Sản phẩm yêu thích"
                 >
                   <Heart
                     className={`w-[18px] h-[18px] ${isViewingFavorites ? 'fill-current' : ''}`}
@@ -141,10 +146,10 @@ export const Navbar: React.FC<NavbarProps> = ({
           )}
 
           {user ? (
-            <div className="flex items-center gap-1.5 bg-slate-50/90 border border-slate-200/80 pl-2 pr-1.5 py-1 rounded-xl">
+            <div className="flex items-center gap-1 sm:gap-1.5 bg-slate-50/90 border border-slate-200/80 pl-1 pr-1 sm:pl-2 sm:pr-1.5 py-0.5 sm:py-1 rounded-xl">
               <button
                 onClick={onOpenProfile}
-                className="flex items-center gap-2 text-left group pr-1"
+                className="flex items-center gap-1.5 sm:gap-2 text-left group pr-0 sm:pr-1"
                 title={isAdmin ? 'Xem hồ sơ Quản trị viên' : 'Xem hồ sơ cá nhân'}
               >
                 {user.avatarUrl ? (
@@ -176,23 +181,25 @@ export const Navbar: React.FC<NavbarProps> = ({
               ) : (
                 <>
                   {user.isVerified && (
-                    <span title="Sinh viên đã xác thực" className="inline-flex items-center shrink-0">
+                    <span title="Sinh viên đã xác thực" className="hidden sm:inline-flex items-center shrink-0">
                       <CheckCircle2 className="w-4 h-4 text-emerald-600" strokeWidth={1.75} />
                     </span>
                   )}
 
                   <button
                     onClick={onOpenMyListingsModal}
-                    className="relative text-slate-600 hover:text-slate-900 hover:bg-white text-[11px] font-medium px-2 py-1 rounded-lg transition-colors whitespace-nowrap"
+                    className="relative inline-flex items-center justify-center text-slate-600 hover:text-slate-900 hover:bg-white text-[11px] font-medium p-1.5 sm:px-2 sm:py-1 rounded-lg transition-colors whitespace-nowrap"
                     title={
                       hiddenListingsCount > 0
                         ? `Bạn có ${hiddenListingsCount} bài đăng đang bị tạm ẩn`
                         : 'Quản lý tin đăng của tôi'
                     }
+                    aria-label="Tin của tôi"
                   >
-                    Tin của tôi
+                    <ClipboardList className="w-4 h-4 sm:hidden" strokeWidth={1.75} />
+                    <span className="hidden sm:inline">Tin của tôi</span>
                     {hiddenListingsCount > 0 && (
-                      <span className="absolute -top-1.5 -right-1.5 bg-rose-600 text-white text-[9px] min-w-[16px] h-4 px-1 rounded-full flex items-center justify-center font-semibold tabular-nums ring-2 ring-white">
+                      <span className="absolute -top-1 -right-1 sm:-top-1.5 sm:-right-1.5 bg-rose-600 text-white text-[9px] min-w-[16px] h-4 px-1 rounded-full flex items-center justify-center font-semibold tabular-nums ring-2 ring-white">
                         {hiddenListingsCount > 99 ? '99+' : hiddenListingsCount}
                       </span>
                     )}
@@ -202,8 +209,9 @@ export const Navbar: React.FC<NavbarProps> = ({
 
               <button
                 onClick={onLogout}
-                className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
+                className="p-1 sm:p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
                 title="Đăng xuất"
+                aria-label="Đăng xuất"
               >
                 <LogOut className="w-4 h-4" strokeWidth={1.75} />
               </button>
@@ -211,7 +219,8 @@ export const Navbar: React.FC<NavbarProps> = ({
           ) : (
             <button
               onClick={onOpenLoginModal}
-              className="inline-flex items-center gap-1.5 border border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300 text-slate-700 hover:text-slate-900 px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium transition-colors"
+              className="inline-flex items-center gap-1.5 border border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300 text-slate-700 hover:text-slate-900 p-2 sm:px-3.5 sm:py-2 rounded-xl text-xs sm:text-sm font-medium transition-colors"
+              aria-label="Đăng nhập SV"
             >
               <User className="w-4 h-4 text-slate-500" strokeWidth={1.75} />
               <span className="hidden sm:inline">Đăng nhập SV</span>

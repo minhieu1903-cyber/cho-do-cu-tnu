@@ -371,12 +371,12 @@ export const AiChatbotWidget: React.FC<AiChatbotWidgetProps> = ({
   };
 
   return (
-    <div className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-30 flex flex-col items-end gap-3 pointer-events-none">
+    <div className="fixed bottom-3 right-3 sm:bottom-6 sm:right-6 z-30 flex flex-col items-end gap-2.5 sm:gap-3 pointer-events-none">
       {/* Chat Window */}
       {isOpen && (
         <section
           aria-label="Chatbot AI TNU Market"
-          className="pointer-events-auto w-[calc(100vw-2rem)] sm:w-[390px] h-[72dvh] sm:h-[560px] max-h-[calc(100dvh-6.5rem)] bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden"
+          className="pointer-events-auto w-[calc(100vw-1.5rem)] sm:w-[390px] h-[72dvh] sm:h-[560px] max-h-[calc(100dvh-6rem)] bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden"
         >
           {/* Header */}
           <div className="bg-white border-b border-slate-200/80 text-slate-900 px-4 py-3 flex items-center justify-between gap-2 shrink-0">
@@ -608,7 +608,7 @@ export const AiChatbotWidget: React.FC<AiChatbotWidgetProps> = ({
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
         aria-label={isOpen ? 'Đóng trợ lý AI' : 'Mở trợ lý AI TNU Market'}
-        className="pointer-events-auto inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-4 py-3 rounded-full shadow-lg shadow-slate-900/15 transition-all hover:shadow-xl active:scale-[0.98]"
+        className="pointer-events-auto inline-flex items-center gap-1.5 sm:gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-3 py-2.5 sm:px-4 sm:py-3 rounded-full shadow-lg shadow-slate-900/15 transition-all hover:shadow-xl active:scale-[0.98]"
       >
         {isOpen ? (
           <>
@@ -618,7 +618,7 @@ export const AiChatbotWidget: React.FC<AiChatbotWidgetProps> = ({
         ) : (
           <>
             <MessageCircle className="w-4 h-4" strokeWidth={1.75} />
-            <span className="text-xs">Trợ lý AI</span>
+            <span className="text-[11px] sm:text-xs">Trợ lý AI</span>
           </>
         )}
       </button>

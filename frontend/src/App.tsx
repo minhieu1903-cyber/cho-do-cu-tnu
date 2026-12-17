@@ -32,6 +32,7 @@ function sortConversations(list: ChatConversation[]): ChatConversation[] {
 
 export function App() {
   const [products, setProducts] = useState<Product[]>([]);
+  const [totalProducts, setTotalProducts] = useState<number>(0);
   const [categories, setCategories] = useState<CategoryItem[]>(DEFAULT_META_CATEGORIES);
   const [campuses, setCampuses] = useState<CampusItem[]>(DEFAULT_META_CAMPUSES);
   const [loading, setLoading] = useState<boolean>(true);
@@ -318,9 +319,18 @@ export function App() {
         throw new Error(`Lỗi kết nối API: ${response.statusText}`);
       }
       const data = await response.json();
-      setProducts(data);
+      const items: Product[] = Array.isArray(data)
+        ? data
+        : Array.isArray(data?.items)
+          ? data.items
+          : Array.isArray(data?.data)
+            ? data.data
+            : [];
+      const total = typeof data?.total === 'number' ? data.total : items.length;
+      setProducts(items);
+      setTotalProducts(total);
       setSelectedProduct((prev) =>
-        prev ? data.find((item: Product) => item.id === prev.id) || prev : null,
+        prev ? items.find((item: Product) => item.id === prev.id) || prev : null,
       );
     } catch (err: any) {
       setError(err.message || `Không thể kết nối đến Backend NestJS (${API_URL}). Hãy đảm bảo Backend đang chạy!`);
@@ -531,7 +541,7 @@ export function App() {
   });
 
   return (
-    <div className="min-h-screen bg-slate-50/80 flex flex-col font-sans text-slate-900 antialiased">
+    <div className="min-h-screen bg-slate-50/80 flex flex-col font-sans text-slate-900 antialiased overflow-x-clip">
       <Navbar
         searchTerm={filters.search}
         onSearchChange={(val) => handleFilterChange({ search: val })}
@@ -584,18 +594,18 @@ export function App() {
         </div>
       )}
 
-      <Banner />
+      <Banner totalProducts={totalProducts} />
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex-1 w-full pb-16">
+      <main className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 flex-1 w-full pb-16">
         {filters.location && (
-          <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-2xl mb-6 flex items-center justify-between text-sm shadow-sm">
-            <div className="flex items-center gap-2 font-medium">
-              <MapPin className="w-4 h-4 text-emerald-600" />
+          <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-2xl mb-4 sm:mb-6 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm shadow-sm">
+            <div className="flex items-center gap-2 font-medium min-w-0">
+              <MapPin className="w-4 h-4 text-emerald-600 shrink-0" />
               <span>Đang lọc theo khu vực: <strong>{filters.location}</strong> ({filteredProducts.length} sản phẩm)</span>
             </div>
             <button
               onClick={() => handleFilterChange({ location: '' })}
-              className="bg-white hover:bg-emerald-100 text-emerald-800 font-bold px-3 py-1 rounded-xl text-xs border border-emerald-300 transition-colors shadow-sm flex items-center gap-1"
+              className="bg-white hover:bg-emerald-100 text-emerald-800 font-bold px-3 py-1 rounded-xl text-xs border border-emerald-300 transition-colors shadow-sm flex items-center gap-1 shrink-0"
             >
               <span>Gỡ bộ lọc khu vực ×</span>
             </button>
@@ -603,14 +613,14 @@ export function App() {
         )}
 
         {isViewingFavorites && (
-          <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-2xl mb-6 flex items-center justify-between text-sm shadow-sm">
-            <div className="flex items-center gap-2 font-medium">
-              <Heart className="w-4 h-4 fill-current text-red-500" />
+          <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-2xl mb-4 sm:mb-6 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm shadow-sm">
+            <div className="flex items-center gap-2 font-medium min-w-0">
+              <Heart className="w-4 h-4 fill-current text-red-500 shrink-0" />
               <span>Đang xem tin đã lưu yêu thích ({filteredProducts.length} sản phẩm)</span>
             </div>
             <button
               onClick={() => setIsViewingFavorites(false)}
-              className="bg-white hover:bg-emerald-100 text-emerald-800 font-bold px-3 py-1 rounded-xl text-xs border border-emerald-300 transition-colors shadow-sm"
+              className="bg-white hover:bg-emerald-100 text-emerald-800 font-bold px-3 py-1 rounded-xl text-xs border border-emerald-300 transition-colors shadow-sm shrink-0"
             >
               Xem tất cả
             </button>
@@ -624,16 +634,17 @@ export function App() {
           campuses={campuses}
         />
 
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white border border-slate-200 rounded-2xl px-5 py-3 -mt-4 mb-6 shadow-sm">
-          <p className="text-sm text-slate-600 font-medium">
-            Hiển thị <span className="font-bold text-slate-900">{filteredProducts.length}</span> sản phẩm phù hợp
+        <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3 bg-white border border-slate-200 rounded-2xl px-3.5 py-2.5 sm:px-5 sm:py-3 -mt-2 sm:-mt-4 mb-4 sm:mb-6 shadow-sm">
+          <p className="text-xs sm:text-sm text-slate-600 font-medium">
+            Hiển thị <span className="font-bold text-slate-900 tabular-nums">{filteredProducts.length}</span> sản phẩm phù hợp
           </p>
-          <div className="flex items-center gap-2">
-            <label htmlFor="sort-by-select" className="text-sm font-semibold text-slate-700 whitespace-nowrap">
+          <div className="flex items-center gap-2 shrink-0">
+            <label htmlFor="sort-by-select" className="hidden sm:inline text-sm font-semibold text-slate-700 whitespace-nowrap">
               Sắp xếp:
             </label>
             <select
               id="sort-by-select"
+              aria-label="Sắp xếp sản phẩm"
               value={sortBy}
               onChange={(e) => {
                 const value = e.target.value as 'newest' | 'price_asc' | 'price_desc';
@@ -643,7 +654,7 @@ export function App() {
                   sortBy: value === 'price_asc' ? 'price-asc' : value === 'price_desc' ? 'price-desc' : 'newest',
                 }));
               }}
-              className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm font-medium text-slate-700 focus:outline-none focus:border-emerald-500 cursor-pointer"
+              className="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 sm:px-3 sm:py-2 text-xs sm:text-sm font-medium text-slate-700 focus:outline-none focus:border-emerald-500 cursor-pointer"
             >
               <option value="newest">Mới nhất</option>
               <option value="price_asc">Giá thấp → cao</option>
@@ -719,7 +730,7 @@ export function App() {
 
         {/* Product Grid */}
         {!loading && !error && filteredProducts.length > 0 && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-5 md:grid-cols-3 lg:grid-cols-4">
             {filteredProducts.map((product) => (
               <ProductCard
                 key={product.id}
@@ -739,8 +750,8 @@ export function App() {
       {/* Footer */}
       <footer className="bg-white border-t border-slate-200 py-8 text-center text-xs text-slate-500">
         <div className="max-w-7xl mx-auto px-4 space-y-2">
-          <p className="font-semibold text-slate-800 text-sm inline-flex items-center justify-center gap-1.5">
-            <ShoppingBag className="w-4 h-4 text-emerald-600" strokeWidth={1.75} />
+          <p className="font-semibold text-slate-800 text-sm inline-flex flex-wrap items-center justify-center gap-1.5">
+            <ShoppingBag className="w-4 h-4 text-emerald-600 shrink-0" strokeWidth={1.75} />
             <span>Sàn Chợ Đồ Cũ Sinh Viên Thái Nguyên (TNU Secondhand Marketplace)</span>
           </p>
           <p>Nền tảng kết nối giao lưu, thanh lý đồ dùng học tập, phòng trọ cho sinh viên các trường ICTU, TUEBA, TNUE, TNUS, TUMP, TUAF, TNUT.</p>
