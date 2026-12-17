@@ -17,7 +17,11 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { API_URL } from '../config';
-import { TNU_CAMPUSES } from '../constants/tnu';
+import type { CampusItem, CategoryItem } from '../types';
+import {
+  DEFAULT_META_CAMPUSES,
+  DEFAULT_META_CATEGORIES,
+} from '../constants/tnu';
 import { compressImage } from '../utils/imageCompress';
 
 interface CreateProductModalProps {
@@ -25,16 +29,9 @@ interface CreateProductModalProps {
   onClose: () => void;
   onSuccess: () => void;
   user?: any | null;
+  categories?: CategoryItem[];
+  campuses?: CampusItem[];
 }
-
-const CATEGORIES = [
-  'Giáo trình/Sách',
-  'Đồ phòng trọ',
-  'Bàn ghế',
-  'Xe đạp',
-  'Đồ điện tử',
-  'Thời trang',
-];
 
 const AI_CONDITIONS = [
   { value: '', label: 'Để AI tự đánh giá qua ảnh' },
@@ -49,7 +46,19 @@ export const CreateProductModal: React.FC<CreateProductModalProps> = ({
   onClose,
   onSuccess,
   user,
+  categories = DEFAULT_META_CATEGORIES,
+  campuses = DEFAULT_META_CAMPUSES,
 }) => {
+  const categoryOptions =
+    categories.length > 0
+      ? categories.map((c) => c.name)
+      : DEFAULT_META_CATEGORIES.map((c) => c.name);
+  const universityList = campuses.filter((c) => c.type === 'university').map((c) => c.name);
+  const campusOptions =
+    universityList.length > 0
+      ? universityList
+      : DEFAULT_META_CAMPUSES.filter((c) => c.type === 'university').map((c) => c.name);
+  const areaOptions = campuses.filter((c) => c.type === 'area').map((c) => c.name);
   const [files, setFiles] = useState<File[]>([]);
   const [previewUrls, setPreviewUrls] = useState<string[]>([]);
 
@@ -71,10 +80,10 @@ export const CreateProductModal: React.FC<CreateProductModalProps> = ({
 
   // Form fields
   const [title, setTitle] = useState('');
-  const [category, setCategory] = useState(CATEGORIES[0]);
+  const [category, setCategory] = useState(categoryOptions[0] || '');
   const [price, setPrice] = useState<number | ''>('');
   const [condition, setCondition] = useState('');
-  const [campus, setCampus] = useState(TNU_CAMPUSES[0].label);
+  const [campus, setCampus] = useState(campusOptions[0] || '');
   const [location, setLocation] = useState('Khu trọ Z115, Tân Thịnh');
   const [sellerName, setSellerName] = useState('Sinh viên TNU');
   const [sellerPhone, setSellerPhone] = useState('0987654321');
@@ -97,7 +106,7 @@ export const CreateProductModal: React.FC<CreateProductModalProps> = ({
     setAiError(null);
     setAiAnalysisResult(null);
     setTitle('');
-    setCategory(CATEGORIES[0]);
+    setCategory(categoryOptions[0] || '');
     setPrice('');
     setCondition('');
     setDescription('');
@@ -108,16 +117,16 @@ export const CreateProductModal: React.FC<CreateProductModalProps> = ({
       setSellerName(user.fullName || 'Sinh viên TNU');
       setSellerPhone(user.phone || '');
       setCampus(
-        user.university && TNU_CAMPUSES.some((c) => c.label === user.university)
+        user.university && campusOptions.includes(user.university)
           ? user.university
-          : TNU_CAMPUSES[0].label,
+          : campusOptions[0] || '',
       );
-      setLocation(user.area || 'Khu trọ Z115, Tân Thịnh');
+      setLocation(user.area || areaOptions[0] || 'Khu trọ Z115, Tân Thịnh');
     } else {
       setSellerName('Sinh viên TNU');
       setSellerPhone('');
-      setCampus(TNU_CAMPUSES[0].label);
-      setLocation('Khu trọ Z115, Tân Thịnh');
+      setCampus(campusOptions[0] || '');
+      setLocation(areaOptions[0] || 'Khu trọ Z115, Tân Thịnh');
     }
   };
 
@@ -138,7 +147,7 @@ export const CreateProductModal: React.FC<CreateProductModalProps> = ({
     if (user && isOpen) {
       if (user.fullName) setSellerName(user.fullName);
       if (user.phone) setSellerPhone(user.phone);
-      if (user.university && TNU_CAMPUSES.some((c) => c.label === user.university)) {
+      if (user.university && campusOptions.includes(user.university)) {
         setCampus(user.university);
       }
       if (user.area) setLocation(user.area);
@@ -197,7 +206,7 @@ export const CreateProductModal: React.FC<CreateProductModalProps> = ({
 
       const data = await response.json();
       if (data.suggestedTitle) setTitle(data.suggestedTitle);
-      if (data.category && CATEGORIES.includes(data.category)) setCategory(data.category);
+      if (data.category && categoryOptions.includes(data.category)) setCategory(data.category);
       if (data.condition) setCondition(data.condition);
       if (typeof data.suggestedPrice === 'number' && !Number.isNaN(data.suggestedPrice)) {
         setPrice(data.suggestedPrice);
@@ -255,6 +264,9 @@ export const CreateProductModal: React.FC<CreateProductModalProps> = ({
       formData.append('sellerName', sellerName);
       formData.append('sellerPhone', sellerPhone);
       formData.append('description', description);
+      if (aiAnalysisResult) {
+        formData.append('aiMetadata', JSON.stringify(aiAnalysisResult));
+      }
 
       files.forEach((file) => {
         formData.append('images', file);
@@ -521,7 +533,7 @@ export const CreateProductModal: React.FC<CreateProductModalProps> = ({
                 onChange={(e) => setCategory(e.target.value)}
                 className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:border-emerald-500 focus:outline-none"
               >
-                {CATEGORIES.map((cat) => (
+                {categoryOptions.map((cat) => (
                   <option key={cat} value={cat}>
                     {cat}
                   </option>
@@ -573,9 +585,9 @@ export const CreateProductModal: React.FC<CreateProductModalProps> = ({
                 onChange={(e) => setCampus(e.target.value)}
                 className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:border-emerald-500 focus:outline-none"
               >
-                {TNU_CAMPUSES.map((c) => (
-                  <option key={c.code} value={c.label}>
-                    {c.label}
+                {campusOptions.map((campusName) => (
+                  <option key={campusName} value={campusName}>
+                    {campusName}
                   </option>
                 ))}
               </select>
@@ -588,11 +600,19 @@ export const CreateProductModal: React.FC<CreateProductModalProps> = ({
               </label>
               <input
                 type="text"
+                list="tnu-area-suggestions"
                 value={location}
                 onChange={(e) => setLocation(e.target.value)}
                 placeholder="vd: Khu trọ Z115, Tân Thịnh"
                 className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:border-emerald-500 focus:outline-none"
               />
+              {areaOptions.length > 0 && (
+                <datalist id="tnu-area-suggestions">
+                  {areaOptions.map((area) => (
+                    <option key={area} value={area} />
+                  ))}
+                </datalist>
+              )}
             </div>
           </div>
 

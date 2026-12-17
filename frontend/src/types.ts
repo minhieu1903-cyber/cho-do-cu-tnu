@@ -1,3 +1,5 @@
+export type ProductStatus = 'Đang bán' | 'Đã giữ chỗ' | 'Đã bán';
+
 export interface Product {
   id: string;
   title: string;
@@ -11,8 +13,11 @@ export interface Product {
   isSellerVerified?: boolean;
   description: string;
   images: string[];
-  status: 'Đang bán' | 'Đã giữ chỗ' | 'Đã bán';
+  status: ProductStatus;
+  buyerId?: string | null;
+  aiMetadata?: Record<string, any> | null;
   createdAt: string;
+  userId?: string;
 }
 
 export interface FilterState {
@@ -21,4 +26,85 @@ export interface FilterState {
   search: string;
   verifiedOnly: boolean;
   sortBy: 'newest' | 'price-asc' | 'price-desc';
+  hideSold?: boolean;
+  location?: string;
+}
+
+export interface CategoryItem {
+  id: string;
+  name: string;
+  slug: string;
+  icon?: string | null;
+  isActive: boolean;
+  createdAt?: string;
+}
+
+export type CampusType = 'university' | 'area';
+
+export interface CampusItem {
+  id: string;
+  name: string;
+  type: CampusType;
+  address?: string | null;
+  isActive: boolean;
+  createdAt?: string;
+}
+
+export type VerificationStatus = 'pending' | 'approved' | 'rejected';
+
+export interface StudentVerificationItem {
+  id: string;
+  userId: string;
+  studentId: string | null;
+  university: string | null;
+  cardImagePath: string;
+  cardImageUrl: string | null;
+  signedUrl: string | null;
+  ocrResult: {
+    isValidStudentCard?: boolean;
+    fullName?: string;
+    studentId?: string;
+    university?: string;
+    reason?: string;
+    error?: string;
+  } | null;
+  status: VerificationStatus;
+  adminNote: string | null;
+  createdAt: string;
+  updatedAt: string;
+  user: {
+    id: string;
+    email: string;
+    fullName: string;
+    phone?: string;
+    university?: string;
+    area?: string;
+    studentId?: string;
+    isVerified?: boolean;
+    avatarUrl?: string | null;
+    role?: string;
+    isBanned?: boolean;
+  } | null;
+}
+
+export interface AdminStatsResponse {
+  summary: {
+    totalUsers: number;
+    verifiedUsers: number;
+    unverifiedUsers: number;
+    bannedUsers: number;
+    pendingVerifications: number;
+    totalProducts: number;
+    pendingReports: number;
+    pendingAppeals: number;
+  };
+  productsByStatus: { status: string; count: number }[];
+  productsByModeration: {
+    approved: number;
+    flagged: number;
+    hidden: number;
+  };
+  productsByCategory: { category: string; count: number }[];
+  productsByCampus: { campus: string; count: number }[];
+  newProductsLast7Days: { date: string; label: string; count: number }[];
 }

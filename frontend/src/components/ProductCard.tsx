@@ -1,6 +1,7 @@
 import React from 'react';
 import type { Product } from '../types';
 import { Heart, MapPin, CheckCircle, GraduationCap } from 'lucide-react';
+import { getProductStatusBadgeClass } from '../constants/tnu';
 
 interface ProductCardProps {
   product: Product;
@@ -16,6 +17,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   onSelect,
 }) => {
   const isSold = product.status === 'Đã bán';
+  const isReserved = product.status === 'Đã giữ chỗ';
 
   const formatPrice = (price: number) => {
     return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(price);
@@ -42,9 +44,16 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           loading="lazy"
         />
         {isSold && (
-          <div className="absolute inset-0 flex items-center justify-center bg-slate-900/20 backdrop-blur-[1px]">
-            <span className="bg-red-600 text-white text-xs sm:text-sm font-extrabold px-4 py-1.5 rounded-xl shadow-lg tracking-wider uppercase transform -rotate-6 border-2 border-white">
+          <div className="absolute inset-0 flex items-center justify-center bg-slate-900/25 backdrop-blur-[1px]">
+            <span className="bg-slate-700 text-white text-xs sm:text-sm font-extrabold px-4 py-1.5 rounded-xl shadow-lg tracking-wider uppercase transform -rotate-6 border-2 border-white">
               ĐÃ BÁN
+            </span>
+          </div>
+        )}
+        {isReserved && (
+          <div className="absolute bottom-3 left-3">
+            <span className="bg-amber-500 text-white text-[11px] font-extrabold px-2.5 py-1 rounded-lg shadow-md tracking-wide uppercase border border-amber-200">
+              ĐÃ GIỮ CHỖ
             </span>
           </div>
         )}
@@ -76,10 +85,10 @@ export const ProductCard: React.FC<ProductCardProps> = ({
       <div className="p-4 flex-1 flex flex-col justify-between">
         <div>
           <div className="flex items-center justify-between gap-2 mb-1.5">
-            <span className={`font-bold text-lg ${isSold ? 'text-slate-400' : 'text-emerald-700'}`}>
+            <span className={`font-bold text-lg ${isSold ? 'text-slate-400 line-through' : 'text-emerald-700'}`}>
               {formatPrice(product.price)}
             </span>
-            <span className="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded font-medium">
+            <span className={`text-xs px-2 py-0.5 rounded-md font-bold border shrink-0 ${getProductStatusBadgeClass(product.status)}`}>
               {product.status}
             </span>
           </div>

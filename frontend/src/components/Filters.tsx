@@ -1,29 +1,48 @@
 import React from 'react';
-import type { FilterState } from '../types';
+import type { CampusItem, CategoryItem, FilterState } from '../types';
 import { Filter, GraduationCap, ArrowUpDown, CheckCircle } from 'lucide-react';
-import { TNU_CAMPUSES } from '../constants/tnu';
+import {
+  DEFAULT_META_CAMPUSES,
+  DEFAULT_META_CATEGORIES,
+  extractCampusFilterValue,
+} from '../constants/tnu';
 
 interface FiltersProps {
   filters: FilterState;
   onFilterChange: (newFilters: Partial<FilterState>) => void;
+  categories?: CategoryItem[];
+  campuses?: CampusItem[];
 }
 
-const CATEGORIES = [
-  'Tất cả',
-  'Giáo trình/Sách',
-  'Đồ phòng trọ',
-  'Bàn ghế',
-  'Xe đạp',
-  'Đồ điện tử',
-  'Thời trang',
-];
+export const Filters: React.FC<FiltersProps> = ({
+  filters,
+  onFilterChange,
+  categories = DEFAULT_META_CATEGORIES,
+  campuses = DEFAULT_META_CAMPUSES,
+}) => {
+  const categoryNames = [
+    'Tất cả',
+    ...(categories.length > 0
+      ? categories.map((c) => c.name)
+      : DEFAULT_META_CATEGORIES.map((c) => c.name)),
+  ];
 
-const CAMPUSES = [
-  { code: '', label: 'Tất cả trường TNU' },
-  ...TNU_CAMPUSES,
-];
+  const universityOptions = campuses
+    .filter((c) => c.type === 'university')
+    .map((c) => ({
+      value: extractCampusFilterValue(c.name),
+      label: c.name,
+    }));
 
-export const Filters: React.FC<FiltersProps> = ({ filters, onFilterChange }) => {
+  const campusOptions = [
+    { value: '', label: 'Tất cả trường TNU' },
+    ...(universityOptions.length > 0
+      ? universityOptions
+      : DEFAULT_META_CAMPUSES.filter((c) => c.type === 'university').map((c) => ({
+          value: extractCampusFilterValue(c.name),
+          label: c.name,
+        }))),
+  ];
   return (
     <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 mb-8">
       {/* Category Tabs */}
@@ -32,7 +51,7 @@ export const Filters: React.FC<FiltersProps> = ({ filters, onFilterChange }) => 
           <Filter className="w-4 h-4 text-emerald-600" />
           <span>Danh mục:</span>
         </div>
-        {CATEGORIES.map((cat) => {
+        {categoryNames.map((cat) => {
           const isActive = (cat === 'Tất cả' && !filters.category) || filters.category.toLowerCase() === cat.toLowerCase();
           return (
             <button
@@ -61,8 +80,8 @@ export const Filters: React.FC<FiltersProps> = ({ filters, onFilterChange }) => 
               onChange={(e) => onFilterChange({ campus: e.target.value })}
               className="bg-transparent border-none text-slate-700 font-medium focus:outline-none cursor-pointer w-full sm:w-56"
             >
-              {CAMPUSES.map((c) => (
-                <option key={c.code} value={c.code}>
+              {campusOptions.map((c) => (
+                <option key={c.value || 'all'} value={c.value}>
                   {c.label}
                 </option>
               ))}

@@ -1,10 +1,15 @@
 import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn, Index, CreateDateColumn } from 'typeorm';
 import { User } from '../users/user.entity.js';
 
+export const VALID_PRODUCT_STATUSES = ['Đang bán', 'Đã giữ chỗ', 'Đã bán'] as const;
+export type ProductStatus = (typeof VALID_PRODUCT_STATUSES)[number];
+
 @Entity('products')
 @Index(['category'])
 @Index(['campus'])
 @Index(['status'])
+@Index(['userId'])
+@Index(['buyerId'])
 export class Product {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -39,8 +44,8 @@ export class Product {
   @Column('text', { array: true, default: '{}' })
   images: string[];
 
-  @Column({ default: 'Đang bán' })
-  status: string;
+  @Column({ type: 'varchar', default: 'Đang bán' })
+  status: ProductStatus;
 
   @Column({ default: 'approved' })
   moderationStatus: string;
@@ -60,6 +65,9 @@ export class Product {
   @Column({ type: 'timestamp', nullable: true })
   appealedAt: Date | null;
 
+  @Column({ name: 'ai_metadata', type: 'jsonb', nullable: true })
+  aiMetadata: Record<string, any> | null;
+
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;
 
@@ -69,4 +77,11 @@ export class Product {
 
   @Column({ nullable: true })
   userId: string;
+
+  @ManyToOne(() => User, { onDelete: 'SET NULL', nullable: true })
+  @JoinColumn({ name: 'buyerId' })
+  buyer?: User | null;
+
+  @Column({ type: 'uuid', nullable: true })
+  buyerId: string | null;
 }

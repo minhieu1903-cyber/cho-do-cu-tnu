@@ -1,4 +1,4 @@
-import { Controller, Post, Get, Patch, Body, Param, UseGuards, Req, UploadedFile, UseInterceptors, BadRequestException } from '@nestjs/common';
+import { Controller, Post, Get, Patch, Body, Param, Query, UseGuards, Req, UploadedFile, UseInterceptors, BadRequestException } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { AuthService } from './auth.service.js';
 import { JwtAuthGuard } from './jwt-auth.guard.js';
@@ -120,5 +120,27 @@ export class AuthController {
       body.isBanned,
       body.banReason,
     );
+  }
+
+  @Get('admin/verifications')
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  async getVerificationsForAdmin(@Query('status') status?: string) {
+    return this.authService.getVerificationsForAdmin(status);
+  }
+
+  @Patch('admin/verifications/:id')
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  async reviewVerification(
+    @Param('id') id: string,
+    @Body()
+    body: {
+      status: 'approved' | 'rejected';
+      adminNote?: string;
+      reason?: string;
+      studentId?: string;
+      university?: string;
+    },
+  ) {
+    return this.authService.reviewVerification(id, body);
   }
 }

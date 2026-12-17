@@ -10,6 +10,7 @@ import { JwtAuthGuard } from './jwt-auth.guard.js';
 import { OptionalJwtAuthGuard } from './optional-jwt-auth.guard.js';
 import { AdminGuard } from './admin.guard.js';
 import { User } from '../users/user.entity.js';
+import { StudentVerification } from './student-verification.entity.js';
 import { SupabaseModule } from '../supabase/supabase.module.js';
 import { AiModule } from '../ai/ai.module.js';
 
@@ -27,7 +28,7 @@ import { AiModule } from '../ai/ai.module.js';
         },
       }),
     }),
-    TypeOrmModule.forFeature([User]),
+    TypeOrmModule.forFeature([User, StudentVerification]),
     SupabaseModule,
     AiModule,
   ],

@@ -6,22 +6,29 @@ import {
   Shield,
   Ban,
 } from 'lucide-react';
+import { AdminVerificationsTab } from './admin/AdminVerificationsTab';
+import { AdminMetaTab } from './admin/AdminMetaTab';
+import { AdminStatsTab } from './admin/AdminStatsTab';
 
 interface AdminModerationModalProps {
   isOpen: boolean;
   onClose: () => void;
   onActionSuccess: () => void;
+  onMetaChange?: () => void;
 }
 
 export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({
   isOpen,
   onClose,
   onActionSuccess,
+  onMetaChange,
 }) => {
   const [loading, setLoading] = useState(false);
   const [activeTab, setActiveTab] = useState<
-    'flagged' | 'reports' | 'appeals_hidden' | 'users'
+    'flagged' | 'reports' | 'appeals_hidden' | 'users' | 'verifications' | 'meta' | 'stats'
   >('flagged');
+  const [tabRefreshKey, setTabRefreshKey] = useState(0);
+  const [pendingVerificationsCount, setPendingVerificationsCount] = useState<number | null>(null);
   const [flaggedProducts, setFlaggedProducts] = useState<any[]>([]);
   const [hiddenProducts, setHiddenProducts] = useState<any[]>([]);
   const [appealedProducts, setAppealedProducts] = useState<any[]>([]);
@@ -355,6 +362,7 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({
             onClick={() => {
               fetchDashboard();
               if (activeTab === 'users') fetchUsers();
+              setTabRefreshKey((k) => k + 1);
             }}
             disabled={loading}
             className="whitespace-nowrap px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-xl shadow-sm transition disabled:opacity-50 flex items-center gap-2"
@@ -419,6 +427,44 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({
             <span className="ml-1 px-2 py-0.5 text-xs rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300">
               {users.length}
             </span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('verifications')}
+            className={`py-3 px-6 font-semibold text-sm border-b-2 transition flex items-center gap-2 shrink-0 ${
+              activeTab === 'verifications'
+                ? 'border-blue-600 text-blue-600 dark:text-blue-400'
+                : 'border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
+            }`}
+          >
+            <span>🪪 Duyệt thẻ SV</span>
+            {pendingVerificationsCount !== null && (
+              <span className="ml-1 px-2 py-0.5 text-xs rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300">
+                {pendingVerificationsCount}
+              </span>
+            )}
+          </button>
+
+          <button
+            onClick={() => setActiveTab('meta')}
+            className={`py-3 px-6 font-semibold text-sm border-b-2 transition flex items-center gap-2 shrink-0 ${
+              activeTab === 'meta'
+                ? 'border-blue-600 text-blue-600 dark:text-blue-400'
+                : 'border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
+            }`}
+          >
+            <span>🗂️ Danh mục & Trường</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('stats')}
+            className={`py-3 px-6 font-semibold text-sm border-b-2 transition flex items-center gap-2 shrink-0 ${
+              activeTab === 'stats'
+                ? 'border-blue-600 text-blue-600 dark:text-blue-400'
+                : 'border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
+            }`}
+          >
+            <span>📊 Thống kê</span>
           </button>
         </div>
 
@@ -922,6 +968,26 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({
               )}
             </div>
           )}
+
+          {activeTab === 'verifications' && (
+            <AdminVerificationsTab
+              refreshKey={tabRefreshKey}
+              onUpdated={() => {
+                fetchUsers();
+                onActionSuccess();
+              }}
+              onPendingCountChange={setPendingVerificationsCount}
+            />
+          )}
+
+          {activeTab === 'meta' && (
+            <AdminMetaTab
+              refreshKey={tabRefreshKey}
+              onMetaChange={onMetaChange}
+            />
+          )}
+
+          {activeTab === 'stats' && <AdminStatsTab refreshKey={tabRefreshKey} />}
         </div>
 
         {/* Footer */}

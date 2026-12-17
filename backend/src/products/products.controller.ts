@@ -1,7 +1,7 @@
 import { Controller, Get, Post, Patch, Delete, Body, Param, Query, Req, UseGuards, UploadedFiles, UseInterceptors, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { FilesInterceptor } from '@nestjs/platform-express';
 import { ProductsService, ProductWithSellerMeta } from './products.service.js';
-import { Product } from './product.entity.js';
+import { Product, ProductStatus } from './product.entity.js';
 import { Report } from './report.entity.js';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import { OptionalJwtAuthGuard } from '../auth/optional-jwt-auth.guard.js';
@@ -101,14 +101,14 @@ export class ProductsController {
   @UseGuards(JwtAuthGuard)
   async updateStatus(
     @Param('id') id: string,
-    @Body() body: { status: 'Đang bán' | 'Đã bán' },
+    @Body() body: { status: ProductStatus; buyerId?: string | null },
     @Req() req: any,
   ): Promise<Product> {
     if (req.user?.isBanned) {
       throw new ForbiddenException('Tài khoản của bạn đã bị khóa quyền thao tác tin đăng');
     }
     const userId = req.user.id;
-    return await this.productsService.updateStatus(id, body.status, userId);
+    return await this.productsService.updateStatus(id, body.status, userId, body.buyerId);
   }
 
   @Patch(':id')

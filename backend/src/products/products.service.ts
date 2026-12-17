@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException, ForbiddenException, BadRequestException, OnModuleInit } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, FindOptionsWhere, ILike, In } from 'typeorm';
-import { Product } from './product.entity.js';
+import { Product, ProductStatus, VALID_PRODUCT_STATUSES } from './product.entity.js';
 import { Report } from './report.entity.js';
 import { User } from '../users/user.entity.js';
 import { SupabaseService } from '../supabase/supabase.service.js';
@@ -192,15 +192,26 @@ export class ProductsService implements OnModuleInit {
 
   async updateStatus(
     id: string,
-    status: 'Đang bán' | 'Đã bán',
+    status: ProductStatus,
     userId: string,
+    buyerId?: string | null,
   ): Promise<Product> {
     await this.ensureUserNotBanned(userId);
+    if (!VALID_PRODUCT_STATUSES.includes(status)) {
+      throw new BadRequestException(
+        `Trạng thái không hợp lệ. Chỉ chấp nhận: ${VALID_PRODUCT_STATUSES.join(', ')}`,
+      );
+    }
     const product = await this.findRawById(id);
     if (product.userId !== userId) {
       throw new ForbiddenException('Bạn không có quyền chỉnh sửa sản phẩm này');
     }
     product.status = status;
+    if (buyerId !== undefined) {
+      product.buyerId = buyerId || null;
+    } else if (status === 'Đang bán') {
+      product.buyerId = null;
+    }
     return await this.productRepository.save(product);
   }
 
@@ -265,6 +276,9 @@ export class ProductsService implements OnModuleInit {
     if (dto.campus !== undefined) product.campus = dto.campus;
     if (dto.location !== undefined) product.location = dto.location;
     if (dto.description !== undefined) product.description = dto.description;
+    if (dto.aiMetadata !== undefined) {
+      product.aiMetadata = this.parseAiMetadata(dto.aiMetadata);
+    }
 
     return await this.productRepository.save(product);
   }
@@ -356,18 +370,42 @@ export class ProductsService implements OnModuleInit {
       Number(createProductDto.price),
     );
 
+    const parsedAiMetadata = this.parseAiMetadata(createProductDto.aiMetadata);
+    const initialStatus: ProductStatus = VALID_PRODUCT_STATUSES.includes(createProductDto.status)
+      ? createProductDto.status
+      : 'Đang bán';
+
     const newProduct = this.productRepository.create({
       ...createProductDto,
       price: Number(createProductDto.price),
       images,
       userId,
       sellerName: sellerName || 'Người bán',
-      status: createProductDto.status || 'Đang bán',
+      status: initialStatus,
+      aiMetadata: parsedAiMetadata,
       moderationStatus: moderation.status,
       moderationReason: moderation.reason,
     });
 
     return (await this.productRepository.save(newProduct as any)) as Product;
+  }
+
+  private parseAiMetadata(raw: any): Record<string, any> | null {
+    if (raw === undefined || raw === null || raw === '') {
+      return null;
+    }
+    if (typeof raw === 'object') {
+      return raw;
+    }
+    if (typeof raw === 'string') {
+      try {
+        const parsed = JSON.parse(raw);
+        return typeof parsed === 'object' && parsed !== null ? parsed : { raw };
+      } catch {
+        return { raw };
+      }
+    }
+    return null;
   }
 
   async createReport(

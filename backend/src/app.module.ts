@@ -8,8 +8,10 @@ import { UsersModule } from './users/users.module.js';
 import { SupabaseModule } from './supabase/supabase.module.js';
 import { AiModule } from './ai/ai.module.js';
 import { AuthModule } from './auth/auth.module.js';
-import { User } from './users/user.entity.js';
-import { Product } from './products/product.entity.js';
+import { FavoritesModule } from './favorites/favorites.module.js';
+import { MetaModule } from './meta/meta.module.js';
+import { ChatModule } from './chat/chat.module.js';
+import { ReviewsModule } from './reviews/reviews.module.js';
 
 @Module({
   imports: [
@@ -32,6 +34,10 @@ import { Product } from './products/product.entity.js';
     ProductsModule,
     AiModule,
     AuthModule,
+    FavoritesModule,
+    MetaModule,
+    ChatModule,
+    ReviewsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

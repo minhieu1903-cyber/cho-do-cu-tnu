@@ -1,5 +1,10 @@
-import React, { useState, useEffect } from 'react';
-import type { Product, FilterState } from './types';
+import React, { useState, useEffect, useCallback } from 'react';
+import type { CampusItem, CategoryItem, Product, FilterState } from './types';
+import {
+  DEFAULT_META_CAMPUSES,
+  DEFAULT_META_CATEGORIES,
+  TNU_AREAS,
+} from './constants/tnu';
 import { Navbar } from './components/Navbar';
 import { Banner } from './components/Banner';
 import { Filters } from './components/Filters';
@@ -15,18 +20,10 @@ import { AdminModerationModal } from './components/AdminModerationModal';
 import { Loader2, RefreshCw, AlertCircle, ShoppingBag, Heart, MapPin, ShieldCheck, X } from 'lucide-react';
 import { API_URL } from './config';
 
-const TNU_AREAS = [
-  'Z115, Tân Thịnh',
-  'Khu trọ Quyết Thắng',
-  'KTX Đại học Thái Nguyên',
-  'Thịnh Đán (gần ĐH Y)',
-  'Cổng chính ĐH Sư phạm',
-  'Khu vực Đồng Bẩm',
-  'Đường Lương Ngọc Quyến',
-];
-
 export function App() {
   const [products, setProducts] = useState<Product[]>([]);
+  const [categories, setCategories] = useState<CategoryItem[]>(DEFAULT_META_CATEGORIES);
+  const [campuses, setCampuses] = useState<CampusItem[]>(DEFAULT_META_CAMPUSES);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -96,15 +93,80 @@ export function App() {
     }
   }, []);
 
-  // Reload favorites whenever user account changes
+  // Reload favorites whenever user account changes (DB when logged in, localStorage when guest)
   useEffect(() => {
+    const token = localStorage.getItem('tnu_access_token');
+    if (user?.id && token) {
+      let cancelled = false;
+      fetch(`${API_URL}/api/favorites`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      })
+        .then((res) => {
+          if (!res.ok) throw new Error('Failed to load favorites');
+          return res.json();
+        })
+        .then((data) => {
+          if (!cancelled) {
+            const ids = Array.isArray(data?.productIds)
+              ? data.productIds
+              : Array.isArray(data)
+                ? data.map((item: any) => (typeof item === 'string' ? item : item.productId || item.id))
+                : [];
+            setFavorites(ids);
+          }
+        })
+        .catch(() => {
+          if (!cancelled) {
+            try {
+              const saved = localStorage.getItem(favoritesKey);
+              setFavorites(saved ? JSON.parse(saved) : []);
+            } catch {
+              setFavorites([]);
+            }
+          }
+        });
+      return () => {
+        cancelled = true;
+      };
+    }
+
     try {
-      const saved = localStorage.getItem(favoritesKey);
+      const saved = localStorage.getItem('tnu_secondhand_favorites_guest');
       setFavorites(saved ? JSON.parse(saved) : []);
     } catch {
       setFavorites([]);
     }
-  }, [favoritesKey]);
+  }, [user?.id, favoritesKey]);
+
+  // Fetch dynamic categories & campuses from DB (fallback to static TNU defaults on error)
+  const fetchMeta = useCallback(async () => {
+    try {
+      const [catRes, campusRes] = await Promise.all([
+        fetch(`${API_URL}/api/meta/categories`),
+        fetch(`${API_URL}/api/meta/campuses`),
+      ]);
+      if (catRes.ok) {
+        const catData = await catRes.json();
+        if (Array.isArray(catData) && catData.length > 0) {
+          setCategories(catData);
+        }
+      }
+      if (campusRes.ok) {
+        const campusData = await campusRes.json();
+        if (Array.isArray(campusData) && campusData.length > 0) {
+          setCampuses(campusData);
+        }
+      }
+    } catch {
+      // Giữ nguyên dữ liệu fallback mặc định
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchMeta();
+  }, [fetchMeta]);
 
   // Fetch products from backend
   const fetchProducts = async () => {
@@ -156,14 +218,52 @@ export function App() {
     }
   };
 
-  const handleToggleFavorite = (product: Product, e: React.MouseEvent) => {
+  const handleToggleFavorite = async (product: Product, e: React.MouseEvent) => {
     e.stopPropagation();
+    const token = localStorage.getItem('tnu_access_token');
+
+    if (user?.id && token) {
+      const wasFavorite = favorites.includes(product.id);
+      const previousFavorites = favorites;
+      const optimisticNext = wasFavorite
+        ? favorites.filter((id) => id !== product.id)
+        : [...favorites, product.id];
+
+      setFavorites(optimisticNext);
+
+      try {
+        const res = await fetch(`${API_URL}/api/favorites/${product.id}/toggle`, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        });
+        if (!res.ok) {
+          throw new Error('Không thể cập nhật danh sách yêu thích');
+        }
+        const data = await res.json().catch(() => null);
+        if (data && typeof data.favorited === 'boolean') {
+          setFavorites((curr) =>
+            data.favorited
+              ? curr.includes(product.id)
+                ? curr
+                : [...curr, product.id]
+              : curr.filter((id) => id !== product.id),
+          );
+        }
+      } catch (err: any) {
+        setFavorites(previousFavorites);
+        alert(err?.message || 'Không thể lưu yêu thích, vui lòng thử lại.');
+      }
+      return;
+    }
+
     setFavorites((prev) => {
       const next = prev.includes(product.id)
         ? prev.filter((id) => id !== product.id)
         : [...prev, product.id];
       try {
-        localStorage.setItem(favoritesKey, JSON.stringify(next));
+        localStorage.setItem('tnu_secondhand_favorites_guest', JSON.stringify(next));
       } catch (err) {
         console.error(err);
       }
@@ -274,7 +374,12 @@ export function App() {
           </div>
         )}
 
-        <Filters filters={filters} onFilterChange={handleFilterChange} />
+        <Filters
+          filters={filters}
+          onFilterChange={handleFilterChange}
+          categories={categories}
+          campuses={campuses}
+        />
 
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white border border-slate-200 rounded-2xl px-5 py-3 -mt-4 mb-6 shadow-sm">
           <p className="text-sm text-slate-600 font-medium">
@@ -413,6 +518,8 @@ export function App() {
         isOpen={isMyListingsOpen}
         onClose={() => setIsMyListingsOpen(false)}
         onProductChange={fetchProducts}
+        categories={categories}
+        campuses={campuses}
       />
 
       {/* Admin Moderation Modal */}
@@ -420,6 +527,7 @@ export function App() {
         isOpen={isAdminModalOpen}
         onClose={() => setIsAdminModalOpen(false)}
         onActionSuccess={fetchProducts}
+        onMetaChange={fetchMeta}
       />
 
       {/* Profile Modal */}
@@ -452,6 +560,8 @@ export function App() {
         onClose={() => setIsCreateModalOpen(false)}
         onSuccess={fetchProducts}
         user={user}
+        categories={categories}
+        campuses={campuses}
       />
 
       {/* Auth Modal */}
@@ -501,7 +611,10 @@ export function App() {
                 Chọn khu vực trọ / KTX để lọc nhanh sản phẩm:
               </label>
               <div className="grid grid-cols-2 gap-2">
-                {TNU_AREAS.map((area) => (
+                {(campuses.filter((c) => c.type === 'area').length > 0
+                  ? campuses.filter((c) => c.type === 'area').map((c) => c.name)
+                  : TNU_AREAS
+                ).map((area) => (
                   <button
                     key={area}
                     type="button"

@@ -17,6 +17,7 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import { API_URL } from '../config';
+import { getProductStatusBadgeClass } from '../constants/tnu';
 
 interface ProductDetailModalProps {
   product: Product | null;
@@ -236,14 +237,24 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
           <div className="flex flex-col justify-between space-y-6">
             <div className="space-y-4">
               <div>
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-2xl font-extrabold text-emerald-700">
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <span className={`text-2xl font-extrabold ${product.status === 'Đã bán' ? 'text-slate-400 line-through' : 'text-emerald-700'}`}>
                     {formatPrice(product.price)}
                   </span>
-                  <span className="text-xs bg-emerald-50 text-emerald-800 font-bold px-2.5 py-1 rounded-lg border border-emerald-200">
+                  <span className={`text-xs font-bold px-3 py-1 rounded-lg border shrink-0 ${getProductStatusBadgeClass(product.status)}`}>
                     {product.status}
                   </span>
                 </div>
+                {product.status === 'Đã giữ chỗ' && (
+                  <div className="mb-2 px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-medium">
+                    Sản phẩm hiện đang được người bán giữ chỗ cho khách hẹn trước.
+                  </div>
+                )}
+                {product.status === 'Đã bán' && (
+                  <div className="mb-2 px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-300 text-slate-700 text-xs font-medium">
+                    Sản phẩm này đã được bán.
+                  </div>
+                )}
                 <h2 className="text-xl font-bold text-slate-900 leading-snug break-words">
                   {product.title}
                 </h2>
