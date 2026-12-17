@@ -12,7 +12,7 @@ COPY . .
 RUN npm run build
 
 # Stage 2: Minimal production runtime
-FROM node:20-alpine AS runner
+FROM node:22-alpine AS runner
 
 WORKDIR /app
 
