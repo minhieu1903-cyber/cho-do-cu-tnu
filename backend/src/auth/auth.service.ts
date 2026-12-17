@@ -14,6 +14,7 @@ import { StudentVerification, VerificationStatus } from './student-verification.
 import { Review } from '../reviews/review.entity.js';
 import { SupabaseService } from '../supabase/supabase.service.js';
 import { AiService } from '../ai/ai.service.js';
+import { maskPhone } from '../common/phone.util.js';
 
 @Injectable()
 export class AuthService implements OnModuleInit {
@@ -109,9 +110,13 @@ export class AuthService implements OnModuleInit {
     const accessToken = this.jwtService.sign(payload);
 
     const { passwordHash: _, ...result } = user;
+    const verificationStatus = await this.getUserVerificationStatus(user);
     return {
       accessToken,
-      user: result,
+      user: {
+        ...result,
+        verificationStatus,
+      },
     };
   }
 
@@ -130,9 +135,13 @@ export class AuthService implements OnModuleInit {
     const accessToken = this.jwtService.sign(payload);
 
     const { passwordHash: _, ...result } = user;
+    const verificationStatus = await this.getUserVerificationStatus(user);
     return {
       accessToken,
-      user: result,
+      user: {
+        ...result,
+        verificationStatus,
+      },
     };
   }
 
@@ -159,8 +168,10 @@ export class AuthService implements OnModuleInit {
     const avgRating = totalReviews > 0 ? Number(Number(rawStats?.avg || 0).toFixed(1)) : 0;
 
     const { passwordHash, ...result } = user;
+    const verificationStatus = await this.getUserVerificationStatus(user);
     return {
       ...result,
+      verificationStatus,
       sellerRating: {
         avgRating,
         totalReviews,
@@ -203,7 +214,11 @@ export class AuthService implements OnModuleInit {
     await this.userRepository.save(user);
 
     const { passwordHash, ...result } = user;
-    return result;
+    const verificationStatus = await this.getUserVerificationStatus(user);
+    return {
+      ...result,
+      verificationStatus,
+    };
   }
 
   async verifyStudent(userId: string, file?: Express.Multer.File) {
@@ -272,16 +287,43 @@ export class AuthService implements OnModuleInit {
     const { passwordHash, ...userResult } = user;
     return {
       verified: !!aiResult.isValidStudentCard,
-      user: userResult,
+      user: {
+        ...userResult,
+        verificationStatus: user.isVerified ? 'approved' : verificationStatus,
+      },
       aiResult,
       verification: savedVerification,
     };
+  }
+
+  private async getUserVerificationStatus(user: User): Promise<'approved' | 'pending' | 'rejected' | 'none'> {
+    if (user.isVerified) {
+      return 'approved';
+    }
+    const latest = await this.verificationRepository.findOne({
+      where: { userId: user.id },
+      order: { createdAt: 'DESC' },
+      select: ['id', 'status'],
+    });
+    if (latest?.status) {
+      return latest.status;
+    }
+    return user.studentCardPath ? 'pending' : 'none';
   }
 
   private sanitizeUser(user?: User | null) {
     if (!user) return null;
     const { passwordHash, ...result } = user;
     return result;
+  }
+
+  private sanitizeUserForAdmin(user?: User | null) {
+    const sanitized = this.sanitizeUser(user);
+    if (!sanitized) return null;
+    return {
+      ...sanitized,
+      phone: maskPhone(sanitized.phone),
+    };
   }
 
   async getVerificationsForAdmin(status?: string) {
@@ -312,7 +354,7 @@ export class AuthService implements OnModuleInit {
           adminNote: v.adminNote,
           createdAt: v.createdAt,
           updatedAt: v.updatedAt,
-          user: this.sanitizeUser(v.user),
+          user: this.sanitizeUserForAdmin(v.user),
         };
       }),
     );
@@ -421,7 +463,7 @@ export class AuthService implements OnModuleInit {
       adminNote: saved.adminNote,
       createdAt: saved.createdAt,
       updatedAt: saved.updatedAt,
-      user: this.sanitizeUser(user),
+      user: this.sanitizeUserForAdmin(user),
     };
   }
 
@@ -429,10 +471,7 @@ export class AuthService implements OnModuleInit {
     const users = await this.userRepository.find({
       order: { createdAt: 'DESC' },
     });
-    return users.map((user) => {
-      const { passwordHash, ...result } = user;
-      return result;
-    });
+    return users.map((user) => this.sanitizeUserForAdmin(user));
   }
 
   async setUserBanStatus(
@@ -464,7 +503,6 @@ export class AuthService implements OnModuleInit {
 
     await this.userRepository.save(targetUser);
 
-    const { passwordHash, ...result } = targetUser;
-    return result;
+    return this.sanitizeUserForAdmin(targetUser);
   }
 }

@@ -32,14 +32,14 @@ export class ProductsController {
 
   @Get('admin/moderation')
   @UseGuards(JwtAuthGuard, AdminGuard)
-  async getModerationDashboard() {
-    return await this.productsService.getModerationDashboard();
+  async getModerationDashboard(@Req() req: any) {
+    return await this.productsService.getModerationDashboard(req.user);
   }
 
   @Get('admin/products/:id')
   @UseGuards(JwtAuthGuard, AdminGuard)
-  async getProductForAdmin(@Param('id') id: string): Promise<Product> {
-    return await this.productsService.getProductForAdmin(id);
+  async getProductForAdmin(@Param('id') id: string, @Req() req: any): Promise<Product> {
+    return await this.productsService.getProductForAdmin(id, req.user);
   }
 
   @Patch('admin/:id/moderate')
@@ -47,8 +47,9 @@ export class ProductsController {
   async moderateProduct(
     @Param('id') id: string,
     @Body() body: { status: 'approved' | 'hidden'; reason?: string },
+    @Req() req: any,
   ): Promise<Product> {
-    return await this.productsService.moderateProduct(id, body.status, body.reason);
+    return await this.productsService.moderateProduct(id, body.status, body.reason, req.user);
   }
 
   @Patch('admin/:id/appeal')
@@ -56,8 +57,9 @@ export class ProductsController {
   async resolveAppeal(
     @Param('id') id: string,
     @Body() body: { action: 'approve' | 'reject'; note?: string },
+    @Req() req: any,
   ): Promise<Product> {
-    return await this.productsService.resolveAppeal(id, body.action, body.note);
+    return await this.productsService.resolveAppeal(id, body.action, body.note, req.user);
   }
 
   @Patch('admin/reports/:reportId')
@@ -83,6 +85,11 @@ export class ProductsController {
     @Req() req: any,
   ): Promise<Report> {
     const user = req.user;
+    if (user?.role === 'admin') {
+      throw new ForbiddenException(
+        'Quản trị viên xử lý trực tiếp tại Bảng Quản trị thay vì gửi báo cáo',
+      );
+    }
     return await this.productsService.createReport(id, body, user);
   }
 

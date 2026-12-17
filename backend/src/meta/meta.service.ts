@@ -284,6 +284,43 @@ export class MetaService implements OnModuleInit {
 
   // ==================== ADMIN STATS ====================
 
+  private normalizeCampusCode(raw?: string | null): string {
+    const trimmed = typeof raw === 'string' ? raw.trim() : '';
+    if (!trimmed) return 'Khác';
+
+    const lower = trimmed.toLowerCase();
+    const ascii = trimmed
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/g, 'd')
+      .replace(/Đ/g, 'D')
+      .toLowerCase();
+
+    if (lower.includes('ictu') || ascii.includes('cong nghe thong tin') || ascii.includes('cntt')) {
+      return 'ICTU';
+    }
+    if (lower.includes('tueba') || ascii.includes('kinh te')) {
+      return 'TUEBA';
+    }
+    if (lower.includes('tnue') || lower.includes('tuee') || ascii.includes('su pham')) {
+      return 'TNUE';
+    }
+    if (lower.includes('tnus') || ascii.includes('khoa hoc')) {
+      return 'TNUS';
+    }
+    if (lower.includes('tump') || ascii.includes('y duoc')) {
+      return 'TUMP';
+    }
+    if (lower.includes('tuaf') || ascii.includes('nong lam')) {
+      return 'TUAF';
+    }
+    if (lower.includes('tnut') || ascii.includes('ky thuat cong nghiep')) {
+      return 'TNUT';
+    }
+
+    return trimmed;
+  }
+
   private getLast7DaysVietnam(): { date: string; label: string }[] {
     const result: { date: string; label: string }[] = [];
     const nowUtc = Date.now();
@@ -387,10 +424,15 @@ export class MetaService implements OnModuleInit {
       count: Number(row.count),
     }));
 
-    const productsByCampus = rawByCampus.map((row) => ({
-      campus: row.campus || 'Khác',
-      count: Number(row.count),
-    }));
+    const campusCountMap = new Map<string, number>();
+    for (const row of rawByCampus) {
+      const normalized = this.normalizeCampusCode(row.campus);
+      campusCountMap.set(normalized, (campusCountMap.get(normalized) || 0) + Number(row.count));
+    }
+
+    const productsByCampus = Array.from(campusCountMap.entries())
+      .map(([campus, count]) => ({ campus, count }))
+      .sort((a, b) => b.count - a.count);
 
     const dailyMap = new Map<string, number>();
     for (const row of rawLast7Days) {

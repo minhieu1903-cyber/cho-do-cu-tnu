@@ -10,6 +10,11 @@ import { AiService } from '../ai/ai.service.js';
 import { ChatService } from '../chat/chat.service.js';
 import { ReviewsService, SellerRatingSummary } from '../reviews/reviews.service.js';
 import { INITIAL_PRODUCTS } from './products.seed.js';
+import {
+  parseShowPhone,
+  resolveVisibleSellerPhone,
+  VN_PHONE_REGEX,
+} from '../common/phone.util.js';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -49,14 +54,11 @@ export class ProductsService implements OnModuleInit {
     }
   }
 
-  private maskPhone(phone?: string | null): string | null {
-    if (!phone) {
-      return phone ?? null;
-    }
-    if (phone.length <= 3) {
-      return '*'.repeat(phone.length);
-    }
-    return `${phone.slice(0, -3)}***`;
+  private applyPhonePrivacy<T extends Product>(product: T, viewer?: any): T {
+    return {
+      ...product,
+      sellerPhone: resolveVisibleSellerPhone(product, viewer),
+    };
   }
 
   private async findRawById(id: string): Promise<Product> {
@@ -147,8 +149,7 @@ export class ProductsService implements OnModuleInit {
     const verifiedMap = await this.getVerifiedUserMap(filteredProducts.map((p) => p.userId));
 
     return filteredProducts.map((product) => ({
-      ...product,
-      sellerPhone: user ? product.sellerPhone : this.maskPhone(product.sellerPhone),
+      ...this.applyPhonePrivacy(product, user),
       isSellerVerified: product.userId ? verifiedMap.get(product.userId) === true : false,
     }));
   }
@@ -193,19 +194,18 @@ export class ProductsService implements OnModuleInit {
     }
 
     return {
-      ...product,
-      sellerPhone: user ? product.sellerPhone : this.maskPhone(product.sellerPhone),
+      ...this.applyPhonePrivacy(product, user),
       isSellerVerified,
       sellerRating,
     };
   }
 
-  async getProductForAdmin(productId: string): Promise<Product> {
+  async getProductForAdmin(productId: string, adminUser?: any): Promise<Product> {
     const product = await this.productRepository.findOne({ where: { id: productId } });
     if (!product) {
       throw new NotFoundException(`Không tìm thấy sản phẩm với ID: ${productId}`);
     }
-    return product;
+    return this.applyPhonePrivacy(product, adminUser || { role: 'admin' });
   }
 
   async getPotentialBuyers(productId: string, sellerId: string) {
@@ -344,11 +344,26 @@ export class ProductsService implements OnModuleInit {
       product.price = priceNum;
     }
 
-    if (dto.sellerPhone !== undefined) {
-      if (dto.sellerPhone && !/^0\d{9}$/.test(dto.sellerPhone)) {
-        throw new BadRequestException('Số điện thoại người bán phải gồm đúng 10 chữ số và bắt đầu bằng số 0');
+    const nextShowPhone =
+      dto.showPhone !== undefined ? parseShowPhone(dto.showPhone, product.showPhone) : product.showPhone;
+    const nextPhone =
+      dto.sellerPhone !== undefined
+        ? typeof dto.sellerPhone === 'string'
+          ? dto.sellerPhone.trim()
+          : ''
+        : (product.sellerPhone?.trim() || '');
+
+    if (nextShowPhone) {
+      if (!nextPhone || !VN_PHONE_REGEX.test(nextPhone)) {
+        throw new BadRequestException(
+          'Số điện thoại người bán phải gồm đúng 10 chữ số và bắt đầu bằng số 0 khi bật hiển thị SĐT',
+        );
       }
-      product.sellerPhone = dto.sellerPhone;
+    }
+
+    product.showPhone = nextShowPhone;
+    if (dto.sellerPhone !== undefined) {
+      product.sellerPhone = nextPhone || null;
     }
 
     const newTitle = dto.title !== undefined ? dto.title : product.title;
@@ -400,8 +415,13 @@ export class ProductsService implements OnModuleInit {
     if (isNaN(priceNum) || priceNum < 1000 || priceNum > 500000000) {
       throw new BadRequestException('Giá sản phẩm phải từ 1.000đ đến 500.000.000đ');
     }
-    if (createProductDto.sellerPhone && !/^0\d{9}$/.test(createProductDto.sellerPhone)) {
-      throw new BadRequestException('Số điện thoại người bán phải gồm đúng 10 chữ số và bắt đầu bằng số 0');
+    const showPhone = parseShowPhone(createProductDto.showPhone, false);
+    const trimmedPhone =
+      typeof createProductDto.sellerPhone === 'string' ? createProductDto.sellerPhone.trim() : '';
+    if (showPhone && (!trimmedPhone || !VN_PHONE_REGEX.test(trimmedPhone))) {
+      throw new BadRequestException(
+        'Số điện thoại người bán phải gồm đúng 10 chữ số và bắt đầu bằng số 0 khi bật hiển thị SĐT',
+      );
     }
 
     if (createProductDto.isBanned) {
@@ -478,6 +498,8 @@ export class ProductsService implements OnModuleInit {
     const newProduct = this.productRepository.create({
       ...createProductDto,
       price: Number(createProductDto.price),
+      sellerPhone: trimmedPhone || null,
+      showPhone,
       images,
       userId,
       sellerName: sellerName || 'Người bán',
@@ -574,6 +596,7 @@ export class ProductsService implements OnModuleInit {
     productId: string,
     action: 'approve' | 'reject',
     note?: string,
+    adminUser?: any,
   ): Promise<Product> {
     const product = await this.productRepository.findOne({ where: { id: productId } });
     if (!product) {
@@ -588,10 +611,11 @@ export class ProductsService implements OnModuleInit {
       product.appealStatus = 'rejected';
       product.appealNote = note || 'Kháng cáo không được chấp nhận do tin vi phạm quy chế.';
     }
-    return await this.productRepository.save(product);
+    const saved = await this.productRepository.save(product);
+    return this.applyPhonePrivacy(saved, adminUser || { role: 'admin' });
   }
 
-  async getModerationDashboard(): Promise<any> {
+  async getModerationDashboard(adminUser?: any): Promise<any> {
     const flaggedProducts = await this.productRepository.find({
       where: { moderationStatus: 'flagged' },
       order: { createdAt: 'DESC' },
@@ -623,10 +647,11 @@ export class ProductsService implements OnModuleInit {
       where: { appealStatus: 'pending' },
     });
 
+    const viewer = adminUser || { role: 'admin' };
     return {
-      flaggedProducts,
-      hiddenProducts,
-      appealedProducts,
+      flaggedProducts: flaggedProducts.map((p) => this.applyPhonePrivacy(p, viewer)),
+      hiddenProducts: hiddenProducts.map((p) => this.applyPhonePrivacy(p, viewer)),
+      appealedProducts: appealedProducts.map((p) => this.applyPhonePrivacy(p, viewer)),
       reports,
       stats: {
         totalApproved,
@@ -642,6 +667,7 @@ export class ProductsService implements OnModuleInit {
     productId: string,
     status: 'approved' | 'hidden',
     reason?: string,
+    adminUser?: any,
   ): Promise<Product> {
     const product = await this.productRepository.findOne({ where: { id: productId } });
     if (!product) {
@@ -651,7 +677,8 @@ export class ProductsService implements OnModuleInit {
     if (reason !== undefined) {
       product.moderationReason = reason;
     }
-    return await this.productRepository.save(product);
+    const saved = await this.productRepository.save(product);
+    return this.applyPhonePrivacy(saved, adminUser || { role: 'admin' });
   }
 
   async resolveReport(

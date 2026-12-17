@@ -35,8 +35,11 @@ export class Product {
   @Column()
   sellerName: string;
 
-  @Column({ nullable: true })
-  sellerPhone: string;
+  @Column({ type: 'varchar', nullable: true })
+  sellerPhone: string | null;
+
+  @Column({ type: 'boolean', default: false })
+  showPhone: boolean;
 
   @Column({ type: 'text' })
   description: string;

@@ -9,7 +9,7 @@ export class FavoritesController {
 
   @Get()
   async getMyFavorites(@Req() req: any) {
-    return this.favoritesService.getMyFavorites(req.user.id);
+    return this.favoritesService.getMyFavorites(req.user.id, req.user);
   }
 
   @Post(':productId/toggle')

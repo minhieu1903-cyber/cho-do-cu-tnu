@@ -4,6 +4,7 @@ import { In, Repository } from 'typeorm';
 import { Favorite } from './favorite.entity.js';
 import { Product } from '../products/product.entity.js';
 import { User } from '../users/user.entity.js';
+import { resolveVisibleSellerPhone } from '../common/phone.util.js';
 
 @Injectable()
 export class FavoritesService {
@@ -16,7 +17,7 @@ export class FavoritesService {
     private readonly userRepository: Repository<User>,
   ) {}
 
-  async getMyFavorites(userId: string) {
+  async getMyFavorites(userId: string, viewer?: any) {
     const favorites = await this.favoriteRepository.find({
       where: { userId },
       relations: ['product'],
@@ -44,6 +45,7 @@ export class FavoritesService {
 
     const products = validFavorites.map((fav) => ({
       ...fav.product,
+      sellerPhone: resolveVisibleSellerPhone(fav.product, viewer || { id: userId }),
       isSellerVerified: fav.product.userId
         ? verifiedMap.get(fav.product.userId) === true
         : false,
