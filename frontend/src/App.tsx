@@ -1,0 +1,536 @@
+import React, { useState, useEffect } from 'react';
+import type { Product, FilterState } from './types';
+import { Navbar } from './components/Navbar';
+import { Banner } from './components/Banner';
+import { Filters } from './components/Filters';
+import { ProductCard } from './components/ProductCard';
+import { ProductDetailModal } from './components/ProductDetailModal';
+import { NotificationModal } from './components/NotificationModal';
+import { CreateProductModal } from './components/CreateProductModal';
+import { AuthModal } from './components/AuthModal';
+import { VerifyStudentModal } from './components/VerifyStudentModal';
+import { MyListingsModal } from './components/MyListingsModal';
+import { ProfileModal } from './components/ProfileModal';
+import { AdminModerationModal } from './components/AdminModerationModal';
+import { Loader2, RefreshCw, AlertCircle, ShoppingBag, Heart, MapPin, ShieldCheck, X } from 'lucide-react';
+import { API_URL } from './config';
+
+const TNU_AREAS = [
+  'Z115, Tân Thịnh',
+  'Khu trọ Quyết Thắng',
+  'KTX Đại học Thái Nguyên',
+  'Thịnh Đán (gần ĐH Y)',
+  'Cổng chính ĐH Sư phạm',
+  'Khu vực Đồng Bẩm',
+  'Đường Lương Ngọc Quyến',
+];
+
+export function App() {
+  const [products, setProducts] = useState<Product[]>([]);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const [user, setUser] = useState<any | null>(null);
+
+  const [filters, setFilters] = useState<FilterState & { hideSold?: boolean; location?: string }>({
+    category: '',
+    campus: '',
+    search: '',
+    verifiedOnly: false,
+    sortBy: 'newest',
+    hideSold: false,
+    location: '',
+  });
+  const [sortBy, setSortBy] = useState<'newest' | 'price_asc' | 'price_desc'>('newest');
+
+  const favoritesKey = user?.id
+    ? `tnu_secondhand_favorites_${user.id}`
+    : 'tnu_secondhand_favorites_guest';
+
+  const [favorites, setFavorites] = useState<string[]>(() => {
+    try {
+      const saved = localStorage.getItem('tnu_secondhand_favorites_guest');
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const [isViewingFavorites, setIsViewingFavorites] = useState<boolean>(false);
+  const [isMyListingsOpen, setIsMyListingsOpen] = useState<boolean>(false);
+  const [isSafeMeetupOpen, setIsSafeMeetupOpen] = useState<boolean>(false);
+  const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
+  const [isAdminModalOpen, setIsAdminModalOpen] = useState(false);
+
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [isDetailOpen, setIsDetailOpen] = useState<boolean>(false);
+
+  const [modalType, setModalType] = useState<'login' | 'chat' | 'favorites' | null>(null);
+  const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState<boolean>(false);
+
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState<boolean>(false);
+  const [authModalTab, setAuthModalTab] = useState<'login' | 'register'>('login');
+  const [isVerifyModalOpen, setIsVerifyModalOpen] = useState<boolean>(false);
+
+  // Check auth on load if token exists
+  useEffect(() => {
+    const token = localStorage.getItem('tnu_access_token');
+    if (token) {
+      fetch(`${API_URL}/api/auth/me`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      })
+        .then((res) => {
+          if (!res.ok) throw new Error('Unauthorized');
+          return res.json();
+        })
+        .then((userData) => {
+          setUser(userData);
+        })
+        .catch(() => {
+          localStorage.removeItem('tnu_access_token');
+          setUser(null);
+        });
+    }
+  }, []);
+
+  // Reload favorites whenever user account changes
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(favoritesKey);
+      setFavorites(saved ? JSON.parse(saved) : []);
+    } catch {
+      setFavorites([]);
+    }
+  }, [favoritesKey]);
+
+  // Fetch products from backend
+  const fetchProducts = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const params = new URLSearchParams();
+      if (filters.category) params.append('category', filters.category);
+      if (filters.campus) params.append('campus', filters.campus);
+      if (filters.search) params.append('search', filters.search);
+      if (filters.location) params.append('location', filters.location);
+
+      const url = `${API_URL}/api/products${params.toString() ? `?${params.toString()}` : ''}`;
+      const token = localStorage.getItem('tnu_access_token');
+      const headers: Record<string, string> = {};
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+      }
+      const response = await fetch(url, { headers });
+      if (!response.ok) {
+        throw new Error(`Lỗi kết nối API: ${response.statusText}`);
+      }
+      const data = await response.json();
+      setProducts(data);
+      setSelectedProduct((prev) =>
+        prev ? data.find((item: Product) => item.id === prev.id) || prev : null,
+      );
+    } catch (err: any) {
+      setError(err.message || `Không thể kết nối đến Backend NestJS (${API_URL}). Hãy đảm bảo Backend đang chạy!`);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchProducts();
+  }, [filters.category, filters.campus, filters.search, filters.location, user?.id]);
+
+  const handleFilterChange = (newFilters: Partial<FilterState & { hideSold?: boolean; location?: string }>) => {
+    setFilters((prev) => ({ ...prev, ...newFilters }));
+    if (newFilters.sortBy) {
+      setSortBy(
+        newFilters.sortBy === 'price-asc'
+          ? 'price_asc'
+          : newFilters.sortBy === 'price-desc'
+            ? 'price_desc'
+            : 'newest',
+      );
+    }
+  };
+
+  const handleToggleFavorite = (product: Product, e: React.MouseEvent) => {
+    e.stopPropagation();
+    setFavorites((prev) => {
+      const next = prev.includes(product.id)
+        ? prev.filter((id) => id !== product.id)
+        : [...prev, product.id];
+      try {
+        localStorage.setItem(favoritesKey, JSON.stringify(next));
+      } catch (err) {
+        console.error(err);
+      }
+      return next;
+    });
+  };
+
+  const openModal = (type: 'login' | 'chat' | 'favorites') => {
+    if (type === 'login') {
+      setAuthModalTab('login');
+      setIsAuthModalOpen(true);
+    } else {
+      setModalType(type);
+      setIsModalOpen(true);
+    }
+  };
+
+  const handleLogout = () => {
+    localStorage.removeItem('tnu_access_token');
+    setUser(null);
+    setIsMyListingsOpen(false);
+    setIsAdminModalOpen(false);
+    setIsProfileModalOpen(false);
+    setIsVerifyModalOpen(false);
+    setIsCreateModalOpen(false);
+    setIsViewingFavorites(false);
+  };
+
+  // Client-side filtering for verifiedOnly, favorites, hideSold, location and sorting
+  let filteredProducts = products.filter((p) => {
+    if (filters.hideSold && p.status === 'Đã bán') return false;
+    if (filters.verifiedOnly && (p as any).isSellerVerified !== true) return false;
+    if (filters.location && !p.location.toLowerCase().includes(filters.location.toLowerCase())) return false;
+    if (isViewingFavorites && !favorites.includes(p.id)) return false;
+    return true;
+  });
+
+  filteredProducts.sort((a, b) => {
+    // Push sold products to bottom
+    const aSold = a.status === 'Đã bán' ? 1 : 0;
+    const bSold = b.status === 'Đã bán' ? 1 : 0;
+    if (aSold !== bSold) return aSold - bSold;
+
+    if (sortBy === 'price_asc') return Number(a.price) - Number(b.price);
+    if (sortBy === 'price_desc') return Number(b.price) - Number(a.price);
+    // newest
+    return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+  });
+
+  return (
+    <div className="min-h-screen bg-slate-50 flex flex-col font-sans text-slate-900">
+      <Navbar
+        searchTerm={filters.search}
+        onSearchChange={(val) => handleFilterChange({ search: val })}
+        favoritesCount={favorites.length}
+        onOpenAiModal={() => setIsCreateModalOpen(true)}
+        onOpenLoginModal={() => openModal('login')}
+        onOpenFavoritesModal={() => setIsViewingFavorites((prev) => !prev)}
+        user={user}
+        onLogout={handleLogout}
+        onOpenVerifyModal={() => setIsVerifyModalOpen(true)}
+        onOpenMyListingsModal={() => setIsMyListingsOpen(true)}
+        onOpenProfile={() => setIsProfileModalOpen(true)}
+        isViewingFavorites={isViewingFavorites}
+        onOpenAdmin={() => setIsAdminModalOpen(true)}
+      />
+
+      <Banner
+        onVerifyClick={() => {
+          if (user) {
+            setIsVerifyModalOpen(true);
+          } else {
+            setAuthModalTab('login');
+            setIsAuthModalOpen(true);
+          }
+        }}
+        onOpenSafeMeetup={() => setIsSafeMeetupOpen(true)}
+      />
+
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex-1 w-full pb-16">
+        {filters.location && (
+          <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-2xl mb-6 flex items-center justify-between text-sm shadow-sm">
+            <div className="flex items-center gap-2 font-medium">
+              <MapPin className="w-4 h-4 text-emerald-600" />
+              <span>Đang lọc theo khu vực: <strong>{filters.location}</strong> ({filteredProducts.length} sản phẩm)</span>
+            </div>
+            <button
+              onClick={() => handleFilterChange({ location: '' })}
+              className="bg-white hover:bg-emerald-100 text-emerald-800 font-bold px-3 py-1 rounded-xl text-xs border border-emerald-300 transition-colors shadow-sm flex items-center gap-1"
+            >
+              <span>Gỡ bộ lọc khu vực ×</span>
+            </button>
+          </div>
+        )}
+
+        {isViewingFavorites && (
+          <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-2xl mb-6 flex items-center justify-between text-sm shadow-sm">
+            <div className="flex items-center gap-2 font-medium">
+              <Heart className="w-4 h-4 fill-current text-red-500" />
+              <span>Đang xem tin đã lưu yêu thích ({filteredProducts.length} sản phẩm)</span>
+            </div>
+            <button
+              onClick={() => setIsViewingFavorites(false)}
+              className="bg-white hover:bg-emerald-100 text-emerald-800 font-bold px-3 py-1 rounded-xl text-xs border border-emerald-300 transition-colors shadow-sm"
+            >
+              Xem tất cả
+            </button>
+          </div>
+        )}
+
+        <Filters filters={filters} onFilterChange={handleFilterChange} />
+
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white border border-slate-200 rounded-2xl px-5 py-3 -mt-4 mb-6 shadow-sm">
+          <p className="text-sm text-slate-600 font-medium">
+            Hiển thị <span className="font-bold text-slate-900">{filteredProducts.length}</span> sản phẩm phù hợp
+          </p>
+          <div className="flex items-center gap-2">
+            <label htmlFor="sort-by-select" className="text-sm font-semibold text-slate-700 whitespace-nowrap">
+              Sắp xếp:
+            </label>
+            <select
+              id="sort-by-select"
+              value={sortBy}
+              onChange={(e) => {
+                const value = e.target.value as 'newest' | 'price_asc' | 'price_desc';
+                setSortBy(value);
+                setFilters((prev) => ({
+                  ...prev,
+                  sortBy: value === 'price_asc' ? 'price-asc' : value === 'price_desc' ? 'price-desc' : 'newest',
+                }));
+              }}
+              className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm font-medium text-slate-700 focus:outline-none focus:border-emerald-500 cursor-pointer"
+            >
+              <option value="newest">Mới nhất</option>
+              <option value="price_asc">Giá thấp → cao</option>
+              <option value="price_desc">Giá cao → thấp</option>
+            </select>
+          </div>
+        </div>
+
+        {/* Loading State */}
+        {loading && (
+          <div className="flex flex-col items-center justify-center py-20 gap-3">
+            <Loader2 className="w-10 h-10 text-emerald-600 animate-spin" />
+            <p className="text-slate-600 font-medium text-sm">Đang tải danh sách đồ cũ sinh viên Thái Nguyên...</p>
+          </div>
+        )}
+
+        {/* Error State */}
+        {error && !loading && (
+          <div className="bg-red-50 border border-red-200 rounded-2xl p-6 text-center max-w-xl mx-auto my-12 space-y-3">
+            <AlertCircle className="w-10 h-10 text-red-500 mx-auto" />
+            <h3 className="font-bold text-lg text-red-900">Không thể tải dữ liệu từ Backend</h3>
+            <p className="text-sm text-red-700">{error}</p>
+            <button
+              onClick={fetchProducts}
+              className="bg-red-600 hover:bg-red-700 text-white font-bold px-4 py-2 rounded-xl text-xs inline-flex items-center gap-1.5 shadow"
+            >
+              <RefreshCw className="w-4 h-4" />
+              <span>Thử lại kết nối</span>
+            </button>
+          </div>
+        )}
+
+        {/* Empty State */}
+        {!loading && !error && filteredProducts.length === 0 && (
+          <div className="bg-white border border-slate-200 rounded-2xl p-12 text-center max-w-lg mx-auto my-12 space-y-4 shadow-sm">
+            <div className="w-16 h-16 bg-slate-100 text-slate-400 rounded-2xl mx-auto flex items-center justify-center">
+              <ShoppingBag className="w-8 h-8" />
+            </div>
+            <h3 className="font-bold text-lg text-slate-900">Không tìm thấy sản phẩm phù hợp</h3>
+            <p className="text-sm text-slate-500">
+              {isViewingFavorites
+                ? 'Bạn chưa lưu sản phẩm yêu thích nào hoặc không có sản phẩm nào khớp với bộ lọc hiện tại.'
+                : 'Không có sản phẩm nào khớp với bộ lọc danh mục hoặc từ khóa tìm kiếm của bạn trong khu vực Đại học Thái Nguyên.'}
+            </p>
+            {isViewingFavorites ? (
+              <button
+                onClick={() => setIsViewingFavorites(false)}
+                className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-5 py-2.5 rounded-xl text-sm shadow"
+              >
+                Xem tất cả sản phẩm
+              </button>
+            ) : (
+              <button
+                onClick={() => {
+                  setFilters({
+                    category: '',
+                    campus: '',
+                    search: '',
+                    verifiedOnly: false,
+                    sortBy: 'newest',
+                    hideSold: false,
+                    location: '',
+                  });
+                  setSortBy('newest');
+                }}
+                className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-5 py-2.5 rounded-xl text-sm shadow"
+              >
+                Xóa bộ lọc tìm kiếm
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* Product Grid */}
+        {!loading && !error && filteredProducts.length > 0 && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+            {filteredProducts.map((product) => (
+              <ProductCard
+                key={product.id}
+                product={product}
+                isFavorite={favorites.includes(product.id)}
+                onToggleFavorite={handleToggleFavorite}
+                onSelect={(p) => {
+                  setSelectedProduct(p);
+                  setIsDetailOpen(true);
+                }}
+              />
+            ))}
+          </div>
+        )}
+      </main>
+
+      {/* Footer */}
+      <footer className="bg-white border-t border-slate-200 py-8 text-center text-xs text-slate-500">
+        <div className="max-w-7xl mx-auto px-4 space-y-2">
+          <p className="font-semibold text-slate-800 text-sm">🛒 Sàn Chợ Đồ Cũ Sinh Viên Thái Nguyên (TNU Secondhand Marketplace)</p>
+          <p>Nền tảng kết nối giao lưu, thanh lý đồ dùng học tập, phòng trọ cho sinh viên các trường ICTU, TUEE, TNUE, TNUS, TUMP, TUAF, TNUT.</p>
+          <p className="text-slate-400">© 2026 TNU Secondhand. Phát triển cho Đồ án tốt nghiệp / Demo sản phẩm.</p>
+        </div>
+      </footer>
+
+      {/* Product Detail Modal */}
+      <ProductDetailModal
+        product={selectedProduct}
+        isOpen={isDetailOpen}
+        onClose={() => setIsDetailOpen(false)}
+        isFavorite={selectedProduct ? favorites.includes(selectedProduct.id) : false}
+        onToggleFavorite={handleToggleFavorite}
+        onOpenChatModal={() => openModal('chat')}
+        user={user}
+      />
+
+      {/* My Listings Modal */}
+      <MyListingsModal
+        isOpen={isMyListingsOpen}
+        onClose={() => setIsMyListingsOpen(false)}
+        onProductChange={fetchProducts}
+      />
+
+      {/* Admin Moderation Modal */}
+      <AdminModerationModal
+        isOpen={isAdminModalOpen}
+        onClose={() => setIsAdminModalOpen(false)}
+        onActionSuccess={fetchProducts}
+      />
+
+      {/* Profile Modal */}
+      <ProfileModal
+        isOpen={isProfileModalOpen}
+        onClose={() => setIsProfileModalOpen(false)}
+        user={user}
+        onUpdateSuccess={(updatedUser) => setUser(updatedUser)}
+        onOpenVerify={() => {
+          setIsProfileModalOpen(false);
+          setIsVerifyModalOpen(true);
+        }}
+        onOpenMyListings={() => {
+          setIsProfileModalOpen(false);
+          setIsMyListingsOpen(true);
+        }}
+      />
+
+      {/* Notification Modal */}
+      <NotificationModal
+        type={modalType}
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        favoritesCount={favorites.length}
+      />
+
+      {/* Create Product Modal */}
+      <CreateProductModal
+        isOpen={isCreateModalOpen}
+        onClose={() => setIsCreateModalOpen(false)}
+        onSuccess={fetchProducts}
+        user={user}
+      />
+
+      {/* Auth Modal */}
+      <AuthModal
+        isOpen={isAuthModalOpen}
+        onClose={() => setIsAuthModalOpen(false)}
+        initialTab={authModalTab}
+        user={user}
+        onSuccess={(loggedInUser) => {
+          setUser(loggedInUser);
+        }}
+      />
+
+      {/* Safe Meetup & Area Filter Modal */}
+      {isSafeMeetupOpen && (
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl border border-slate-200 animate-in fade-in zoom-in duration-200 relative">
+            <button
+              onClick={() => setIsSafeMeetupOpen(false)}
+              className="absolute top-4 right-4 p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-full transition-colors"
+            >
+              <X className="w-5 h-5" />
+            </button>
+            <div className="flex items-center gap-3 mb-6">
+              <div className="w-12 h-12 bg-emerald-100 text-emerald-600 rounded-2xl flex items-center justify-center shadow-inner">
+                <ShieldCheck className="w-6 h-6" />
+              </div>
+              <div>
+                <h2 className="text-xl font-bold text-slate-900">Điểm hẹn giao dịch an toàn & Lọc khu vực</h2>
+                <p className="text-xs text-slate-500">Mẹo giao dịch đồ cũ uy tín cho sinh viên TNU</p>
+              </div>
+            </div>
+
+            {/* 3 Safety Notes */}
+            <div className="space-y-3 mb-6 bg-slate-50 p-4 rounded-2xl border border-slate-200 text-xs text-slate-700">
+              <h3 className="font-bold text-slate-900 mb-2">💡 3 Lưu ý gặp mặt giao dịch an toàn:</h3>
+              <ul className="space-y-2 list-disc list-inside">
+                <li><strong>Nơi công cộng, sáng sủa:</strong> Gặp mặt tại cổng trường, sảnh KTX, quán nước hoặc khu vực đông sinh viên qua lại.</li>
+                <li><strong>Kiểm tra kỹ hàng:</strong> Test chức năng thiết bị, kiểm tra trang giáo trình/đồ dùng trước khi thanh toán tiền mặt hoặc chuyển khoản.</li>
+                <li><strong>Không đi một mình tối muộn:</strong> Hẹn giao dịch vào ban ngày hoặc đi cùng bạn bè đến các khu vực trọ lạ.</li>
+              </ul>
+            </div>
+
+            {/* Quick Area Buttons */}
+            <div className="space-y-3">
+              <label className="text-xs font-bold text-slate-700 uppercase tracking-wider block">
+                Chọn khu vực trọ / KTX để lọc nhanh sản phẩm:
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                {TNU_AREAS.map((area) => (
+                  <button
+                    key={area}
+                    type="button"
+                    onClick={() => {
+                      handleFilterChange({ location: area });
+                      setIsSafeMeetupOpen(false);
+                    }}
+                    className="p-2.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 rounded-xl text-xs font-semibold text-left border border-emerald-200 transition-colors flex items-center justify-between"
+                  >
+                    <span>📍 {area}</span>
+                    <span className="text-[10px] text-emerald-600 font-bold">Lọc ngay</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Verify Student Modal */}
+      <VerifyStudentModal
+        isOpen={isVerifyModalOpen}
+        onClose={() => setIsVerifyModalOpen(false)}
+        user={user}
+        onSuccess={(updatedUser) => {
+          setUser(updatedUser);
+        }}
+      />
+    </div>
+  );
+}
+export default App;

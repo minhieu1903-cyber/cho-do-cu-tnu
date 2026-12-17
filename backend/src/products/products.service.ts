@@ -1,0 +1,542 @@
+import { Injectable, NotFoundException, ForbiddenException, BadRequestException, OnModuleInit } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository, FindOptionsWhere, ILike, In } from 'typeorm';
+import { Product } from './product.entity.js';
+import { Report } from './report.entity.js';
+import { User } from '../users/user.entity.js';
+import { SupabaseService } from '../supabase/supabase.service.js';
+import { AiService } from '../ai/ai.service.js';
+import { INITIAL_PRODUCTS } from './products.seed.js';
+
+export type ProductWithSellerMeta = Product & { isSellerVerified: boolean };
+
+@Injectable()
+export class ProductsService implements OnModuleInit {
+  constructor(
+    @InjectRepository(Product)
+    private readonly productRepository: Repository<Product>,
+    @InjectRepository(User)
+    private readonly userRepository: Repository<User>,
+    @InjectRepository(Report)
+    private readonly reportRepository: Repository<Report>,
+    private readonly supabaseService: SupabaseService,
+    private readonly aiService: AiService,
+  ) {}
+
+  async onModuleInit() {
+    const count = await this.productRepository.count();
+    if (count === 0) {
+      const productsToInsert = INITIAL_PRODUCTS.map((p) =>
+        this.productRepository.create({
+          ...p,
+          status: p.status as 'Đang bán' | 'Đã giữ chỗ' | 'Đã bán',
+          moderationStatus: 'approved',
+        }),
+      );
+      await this.productRepository.save(productsToInsert);
+    }
+  }
+
+  private maskPhone(phone?: string | null): string | null {
+    if (!phone) {
+      return phone ?? null;
+    }
+    if (phone.length <= 3) {
+      return '*'.repeat(phone.length);
+    }
+    return `${phone.slice(0, -3)}***`;
+  }
+
+  private async findRawById(id: string): Promise<Product> {
+    const product = await this.productRepository.findOne({ where: { id } });
+    if (!product) {
+      throw new NotFoundException(`Không tìm thấy sản phẩm với ID: ${id}`);
+    }
+    return product;
+  }
+
+  private async ensureUserNotBanned(userId: string): Promise<void> {
+    const user = await this.userRepository.findOne({
+      where: { id: userId },
+      select: ['id', 'isBanned'],
+    });
+    if (user?.isBanned) {
+      throw new ForbiddenException('Tài khoản của bạn đã bị khóa quyền thao tác tin đăng');
+    }
+  }
+
+  private async getVerifiedUserMap(userIds: (string | null | undefined)[]): Promise<Map<string, boolean>> {
+    const uniqueIds = Array.from(new Set(userIds.filter((id): id is string => Boolean(id))));
+    if (uniqueIds.length === 0) {
+      return new Map();
+    }
+    const users = await this.userRepository.find({
+      where: { id: In(uniqueIds) },
+      select: ['id', 'isVerified'],
+    });
+    return new Map(users.map((u) => [u.id, u.isVerified === true]));
+  }
+
+  async findAll(
+    query?: {
+      category?: string;
+      search?: string;
+      campus?: string;
+      location?: string;
+    },
+    user?: any,
+  ): Promise<ProductWithSellerMeta[]> {
+    const baseWhere: FindOptionsWhere<Product> = { moderationStatus: 'approved' };
+
+    if (query?.category) {
+      baseWhere.category = query.category;
+    }
+    if (query?.location) {
+      baseWhere.location = ILike(`%${query.location}%`);
+    }
+
+    let findConditions: FindOptionsWhere<Product> | FindOptionsWhere<Product>[] = baseWhere;
+
+    if (query?.campus) {
+      let campusKeyword = query.campus;
+      const match = campusKeyword.match(/\(([^)]+)\)/);
+      if (match && match[1]) {
+        campusKeyword = match[1].trim();
+      }
+
+      findConditions = [
+        {
+          ...baseWhere,
+          campus: ILike(`%${query.campus}%`),
+        },
+        {
+          ...baseWhere,
+          campus: ILike(`%${campusKeyword}%`),
+        },
+      ];
+    }
+
+    const products = await this.productRepository.find({
+      where: findConditions,
+      order: { createdAt: 'DESC' },
+    });
+
+    const filteredProducts = query?.search
+      ? products.filter((p) => {
+          const keyword = query.search.toLowerCase();
+          return (
+            p.title.toLowerCase().includes(keyword) ||
+            p.description.toLowerCase().includes(keyword) ||
+            p.location.toLowerCase().includes(keyword)
+          );
+        })
+      : products;
+
+    const verifiedMap = await this.getVerifiedUserMap(filteredProducts.map((p) => p.userId));
+
+    return filteredProducts.map((product) => ({
+      ...product,
+      sellerPhone: user ? product.sellerPhone : this.maskPhone(product.sellerPhone),
+      isSellerVerified: product.userId ? verifiedMap.get(product.userId) === true : false,
+    }));
+  }
+
+  async findMine(userId: string): Promise<Product[]> {
+    return await this.productRepository.find({
+      where: { userId },
+      order: { createdAt: 'DESC' },
+    });
+  }
+
+  async findMyListings(userId: string): Promise<Product[]> {
+    return await this.findMine(userId);
+  }
+
+  async findOne(id: string, user?: any): Promise<ProductWithSellerMeta> {
+    const product = await this.productRepository.findOne({ where: { id } });
+    if (!product) {
+      throw new NotFoundException('Sản phẩm không tồn tại hoặc đã bị ẩn');
+    }
+
+    if (product.moderationStatus !== 'approved') {
+      const isAdmin = user?.role === 'admin';
+      const isOwner = Boolean(user?.id && product.userId && String(user.id) === String(product.userId));
+      if (!isAdmin && !isOwner) {
+        throw new NotFoundException('Sản phẩm không tồn tại hoặc đã bị ẩn');
+      }
+    }
+
+    let isSellerVerified = false;
+    if (product.userId) {
+      const seller = await this.userRepository.findOne({
+        where: { id: product.userId },
+        select: ['id', 'isVerified'],
+      });
+      isSellerVerified = seller?.isVerified === true;
+    }
+
+    return {
+      ...product,
+      sellerPhone: user ? product.sellerPhone : this.maskPhone(product.sellerPhone),
+      isSellerVerified,
+    };
+  }
+
+  async getProductForAdmin(productId: string): Promise<Product> {
+    const product = await this.productRepository.findOne({ where: { id: productId } });
+    if (!product) {
+      throw new NotFoundException(`Không tìm thấy sản phẩm với ID: ${productId}`);
+    }
+    return product;
+  }
+
+  async updateStatus(
+    id: string,
+    status: 'Đang bán' | 'Đã bán',
+    userId: string,
+  ): Promise<Product> {
+    await this.ensureUserNotBanned(userId);
+    const product = await this.findRawById(id);
+    if (product.userId !== userId) {
+      throw new ForbiddenException('Bạn không có quyền chỉnh sửa sản phẩm này');
+    }
+    product.status = status;
+    return await this.productRepository.save(product);
+  }
+
+  async updateProduct(
+    id: string | number,
+    userId: string | number,
+    dto: any,
+  ): Promise<Product> {
+    const strId = String(id);
+    const strUserId = String(userId);
+
+    await this.ensureUserNotBanned(strUserId);
+
+    const product = await this.findRawById(strId);
+    if (product.userId !== strUserId) {
+      throw new ForbiddenException('Bạn không có quyền chỉnh sửa sản phẩm này');
+    }
+
+    if (product.moderationStatus === 'hidden') {
+      throw new ForbiddenException(
+        'Tin đăng đang bị Quản trị viên ẩn, vui lòng sử dụng chức năng Kháng cáo thay vì chỉnh sửa',
+      );
+    }
+
+    if (dto.price !== undefined) {
+      const priceNum = Number(dto.price);
+      if (isNaN(priceNum) || priceNum < 1000 || priceNum > 500000000) {
+        throw new BadRequestException('Giá sản phẩm phải từ 1.000đ đến 500.000.000đ');
+      }
+      product.price = priceNum;
+    }
+
+    if (dto.sellerPhone !== undefined) {
+      if (dto.sellerPhone && !/^0\d{9}$/.test(dto.sellerPhone)) {
+        throw new BadRequestException('Số điện thoại người bán phải gồm đúng 10 chữ số và bắt đầu bằng số 0');
+      }
+      product.sellerPhone = dto.sellerPhone;
+    }
+
+    const newTitle = dto.title !== undefined ? dto.title : product.title;
+    const newDescription = dto.description !== undefined ? dto.description : product.description;
+    const newCategory = dto.category !== undefined ? dto.category : product.category;
+    const newPrice = dto.price !== undefined ? Number(dto.price) : product.price;
+
+    if (
+      (dto.title !== undefined && dto.title !== product.title) ||
+      (dto.description !== undefined && dto.description !== product.description)
+    ) {
+      const moderation = await this.aiService.moderateListing(
+        newTitle,
+        newDescription,
+        newCategory,
+        newPrice,
+      );
+      product.moderationStatus = moderation.status;
+      product.moderationReason = moderation.reason;
+    }
+
+    if (dto.title !== undefined) product.title = dto.title;
+    if (dto.category !== undefined) product.category = dto.category;
+    if (dto.condition !== undefined) product.condition = dto.condition;
+    if (dto.campus !== undefined) product.campus = dto.campus;
+    if (dto.location !== undefined) product.location = dto.location;
+    if (dto.description !== undefined) product.description = dto.description;
+
+    return await this.productRepository.save(product);
+  }
+
+  async remove(id: string, userId: string): Promise<{ message: string }> {
+    const product = await this.findRawById(id);
+    if (product.userId !== userId) {
+      throw new ForbiddenException('Bạn không có quyền xóa sản phẩm này');
+    }
+    await this.productRepository.remove(product);
+    return { message: 'Xóa sản phẩm thành công' };
+  }
+
+  async create(
+    createProductDto: any,
+    files?: Express.Multer.File[],
+  ): Promise<Product> {
+    const priceNum = Number(createProductDto.price);
+    if (isNaN(priceNum) || priceNum < 1000 || priceNum > 500000000) {
+      throw new BadRequestException('Giá sản phẩm phải từ 1.000đ đến 500.000.000đ');
+    }
+    if (createProductDto.sellerPhone && !/^0\d{9}$/.test(createProductDto.sellerPhone)) {
+      throw new BadRequestException('Số điện thoại người bán phải gồm đúng 10 chữ số và bắt đầu bằng số 0');
+    }
+
+    if (createProductDto.isBanned) {
+      throw new ForbiddenException(
+        `Tài khoản của bạn đã bị khóa. Lý do: ${createProductDto.banReason || 'Vi phạm quy chế'}. Vui lòng liên hệ admin@tnu.edu.vn`,
+      );
+    }
+
+    let userId = createProductDto.userId || createProductDto.sellerId;
+    if (userId) {
+      const user = await this.userRepository.findOne({ where: { id: userId } });
+      if (user && user.isBanned) {
+        throw new ForbiddenException(
+          `Tài khoản của bạn đã bị khóa. Lý do: ${user.banReason || 'Vi phạm quy chế'}. Vui lòng liên hệ admin@tnu.edu.vn`,
+        );
+      }
+    }
+
+    let images: string[] = [];
+    if (createProductDto.images) {
+      if (Array.isArray(createProductDto.images)) {
+        images = createProductDto.images;
+      } else if (typeof createProductDto.images === 'string') {
+        try {
+          const parsed = JSON.parse(createProductDto.images);
+          if (Array.isArray(parsed)) images = parsed;
+          else images = [createProductDto.images];
+        } catch {
+          images = [createProductDto.images];
+        }
+      }
+    }
+
+    if (files && files.length > 0) {
+      const uploadedUrls = await Promise.all(
+        files.map((file) => this.supabaseService.uploadProductImage(file)),
+      );
+      images = [...images, ...uploadedUrls];
+    }
+
+    let sellerName = createProductDto.sellerName;
+
+    if (!userId) {
+      const users = await this.userRepository.find({
+        order: { createdAt: 'ASC' },
+        take: 1,
+      });
+      const firstUser = users[0];
+      if (firstUser) {
+        if (firstUser.isBanned) {
+          throw new ForbiddenException(
+            `Tài khoản của bạn đã bị khóa. Lý do: ${firstUser.banReason || 'Vi phạm quy chế'}. Vui lòng liên hệ admin@tnu.edu.vn`,
+          );
+        }
+        userId = firstUser.id;
+        if (!sellerName) {
+          sellerName = firstUser.fullName;
+        }
+      }
+    }
+
+    const moderation = await this.aiService.moderateListing(
+      createProductDto.title,
+      createProductDto.description,
+      createProductDto.category,
+      Number(createProductDto.price),
+    );
+
+    const newProduct = this.productRepository.create({
+      ...createProductDto,
+      price: Number(createProductDto.price),
+      images,
+      userId,
+      sellerName: sellerName || 'Người bán',
+      status: createProductDto.status || 'Đang bán',
+      moderationStatus: moderation.status,
+      moderationReason: moderation.reason,
+    });
+
+    return (await this.productRepository.save(newProduct as any)) as Product;
+  }
+
+  async createReport(
+    productId: string,
+    body: { reason: string; details?: string; reporterName?: string },
+    user?: any,
+  ): Promise<Report> {
+    const product = await this.productRepository.findOne({ where: { id: productId } });
+    if (!product) {
+      throw new NotFoundException(`Không tìm thấy sản phẩm với ID: ${productId}`);
+    }
+
+    const reporterId = user?.id || (typeof user === 'string' ? user : null);
+    const reporterName = body.reporterName || user?.fullName || user?.email || 'Ẩn danh';
+
+    if (reporterId && product.userId && product.userId === reporterId) {
+      throw new BadRequestException('Bạn không thể tự báo cáo sản phẩm của chính mình');
+    }
+
+    if (reporterId) {
+      const existingReport = await this.reportRepository.findOne({
+        where: {
+          productId: product.id,
+          reporterId: reporterId,
+          status: 'pending',
+        },
+      });
+      if (existingReport) {
+        throw new BadRequestException('Bạn đã gửi báo cáo cho sản phẩm này và đang chờ Quản trị viên xử lý');
+      }
+    }
+
+    const report = this.reportRepository.create({
+      productId: product.id,
+      productTitle: product.title,
+      reporterId: reporterId || null,
+      reporterName: reporterName,
+      reason: body.reason,
+      details: body.details || null,
+      status: 'pending',
+    });
+    return await this.reportRepository.save(report);
+  }
+
+  async submitAppeal(productId: string, userId: string, reason: string): Promise<Product> {
+    const product = await this.findRawById(productId);
+    if (product.userId !== userId) {
+      throw new ForbiddenException('Bạn không phải chủ sở hữu của sản phẩm này');
+    }
+    if (product.moderationStatus !== 'flagged' && product.moderationStatus !== 'hidden') {
+      throw new BadRequestException('Chỉ có thể kháng cáo các tin bị gắn cờ hoặc bị ẩn');
+    }
+    if (product.appealStatus === 'pending') {
+      throw new BadRequestException('Tin này đã có kháng cáo đang chờ xử lý');
+    }
+    if (!reason || reason.trim().length < 10) {
+      throw new BadRequestException('Lý do kháng cáo phải có ít nhất 10 ký tự');
+    }
+    product.appealStatus = 'pending';
+    product.appealReason = reason.trim();
+    product.appealedAt = new Date();
+    return await this.productRepository.save(product);
+  }
+
+  async resolveAppeal(
+    productId: string,
+    action: 'approve' | 'reject',
+    note?: string,
+  ): Promise<Product> {
+    const product = await this.productRepository.findOne({ where: { id: productId } });
+    if (!product) {
+      throw new NotFoundException(`Không tìm thấy sản phẩm với ID: ${productId}`);
+    }
+    if (action === 'approve') {
+      product.moderationStatus = 'approved';
+      product.moderationReason = null;
+      product.appealStatus = 'approved';
+      product.appealNote = note || 'Quản trị viên đã chấp nhận kháng cáo và khôi phục hiển thị tin.';
+    } else if (action === 'reject') {
+      product.appealStatus = 'rejected';
+      product.appealNote = note || 'Kháng cáo không được chấp nhận do tin vi phạm quy chế.';
+    }
+    return await this.productRepository.save(product);
+  }
+
+  async getModerationDashboard(): Promise<any> {
+    const flaggedProducts = await this.productRepository.find({
+      where: { moderationStatus: 'flagged' },
+      order: { createdAt: 'DESC' },
+    });
+    const hiddenProducts = await this.productRepository.find({
+      where: { moderationStatus: 'hidden' },
+      order: { createdAt: 'DESC' },
+    });
+    const appealedProducts = await this.productRepository.find({
+      where: { appealStatus: 'pending' },
+      order: { appealedAt: 'DESC' },
+    });
+    const reports = await this.reportRepository.find({
+      order: { createdAt: 'DESC' },
+    });
+    const totalApproved = await this.productRepository.count({
+      where: { moderationStatus: 'approved' },
+    });
+    const totalFlagged = await this.productRepository.count({
+      where: { moderationStatus: 'flagged' },
+    });
+    const totalHidden = await this.productRepository.count({
+      where: { moderationStatus: 'hidden' },
+    });
+    const pendingReports = await this.reportRepository.count({
+      where: { status: 'pending' },
+    });
+    const pendingAppeals = await this.productRepository.count({
+      where: { appealStatus: 'pending' },
+    });
+
+    return {
+      flaggedProducts,
+      hiddenProducts,
+      appealedProducts,
+      reports,
+      stats: {
+        totalApproved,
+        totalFlagged,
+        totalHidden,
+        pendingReports,
+        pendingAppeals,
+      },
+    };
+  }
+
+  async moderateProduct(
+    productId: string,
+    status: 'approved' | 'hidden',
+    reason?: string,
+  ): Promise<Product> {
+    const product = await this.productRepository.findOne({ where: { id: productId } });
+    if (!product) {
+      throw new NotFoundException(`Không tìm thấy sản phẩm với ID: ${productId}`);
+    }
+    product.moderationStatus = status;
+    if (reason !== undefined) {
+      product.moderationReason = reason;
+    }
+    return await this.productRepository.save(product);
+  }
+
+  async resolveReport(
+    reportId: string,
+    action: 'hide_product' | 'dismiss',
+  ): Promise<Report> {
+    const report = await this.reportRepository.findOne({ where: { id: reportId } });
+    if (!report) {
+      throw new NotFoundException(`Không tìm thấy báo cáo với ID: ${reportId}`);
+    }
+
+    if (action === 'hide_product') {
+      const product = await this.productRepository.findOne({ where: { id: report.productId } });
+      if (product) {
+        product.moderationStatus = 'hidden';
+        product.moderationReason = report.reason || 'Bị ẩn do vi phạm quy định cộng đồng / báo cáo';
+        await this.productRepository.save(product);
+      }
+      report.status = 'resolved';
+    } else if (action === 'dismiss') {
+      report.status = 'dismissed';
+    }
+
+    return await this.reportRepository.save(report);
+  }
+}

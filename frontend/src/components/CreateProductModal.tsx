@@ -1,0 +1,678 @@
+import React, { useState, useEffect } from 'react';
+import {
+  X,
+  Sparkles,
+  Upload,
+  Loader2,
+  AlertCircle,
+  CheckCircle2,
+  Trash2,
+  MapPin,
+  Tag,
+  DollarSign,
+  User,
+  Phone,
+  FileText,
+  RotateCcw,
+  ExternalLink,
+} from 'lucide-react';
+import { API_URL } from '../config';
+import { TNU_CAMPUSES } from '../constants/tnu';
+import { compressImage } from '../utils/imageCompress';
+
+interface CreateProductModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onSuccess: () => void;
+  user?: any | null;
+}
+
+const CATEGORIES = [
+  'Giáo trình/Sách',
+  'Đồ phòng trọ',
+  'Bàn ghế',
+  'Xe đạp',
+  'Đồ điện tử',
+  'Thời trang',
+];
+
+const AI_CONDITIONS = [
+  { value: '', label: 'Để AI tự đánh giá qua ảnh' },
+  { value: 'Mới 99% (Likenew / Fullbox)', label: 'Mới 99% (Likenew / Fullbox)' },
+  { value: 'Mới 90 - 95% (Ít dùng)', label: 'Mới 90 - 95% (Ít dùng)' },
+  { value: 'Đã qua sử dụng (80 - 85%)', label: 'Đã qua sử dụng (80 - 85%)' },
+  { value: 'Cũ / Có trầy xước (60 - 75%)', label: 'Cũ / Có trầy xước (60 - 75%)' },
+];
+
+export const CreateProductModal: React.FC<CreateProductModalProps> = ({
+  isOpen,
+  onClose,
+  onSuccess,
+  user,
+}) => {
+  const [files, setFiles] = useState<File[]>([]);
+  const [previewUrls, setPreviewUrls] = useState<string[]>([]);
+
+  // Quick AI hints
+  const [quickTitle, setQuickTitle] = useState('');
+  const [quickCondition, setQuickCondition] = useState('');
+  const [quickNotes, setQuickNotes] = useState('');
+
+  // AI analysis state
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
+  const [aiAnalysisResult, setAiAnalysisResult] = useState<{
+    priceRange?: { min: number; max: number };
+    reason?: string;
+    referenceNewPrice?: number | null;
+    depreciationNote?: string;
+    marketSources?: { title: string; url: string }[];
+  } | null>(null);
+
+  // Form fields
+  const [title, setTitle] = useState('');
+  const [category, setCategory] = useState(CATEGORIES[0]);
+  const [price, setPrice] = useState<number | ''>('');
+  const [condition, setCondition] = useState('');
+  const [campus, setCampus] = useState(TNU_CAMPUSES[0].label);
+  const [location, setLocation] = useState('Khu trọ Z115, Tân Thịnh');
+  const [sellerName, setSellerName] = useState('Sinh viên TNU');
+  const [sellerPhone, setSellerPhone] = useState('0987654321');
+  const [description, setDescription] = useState('');
+
+  // Submitting state
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+
+  const resetForm = () => {
+    setPreviewUrls((prev) => {
+      prev.forEach((url) => URL.revokeObjectURL(url));
+      return [];
+    });
+    setFiles([]);
+    setQuickTitle('');
+    setQuickCondition('');
+    setQuickNotes('');
+    setIsAnalyzing(false);
+    setAiError(null);
+    setAiAnalysisResult(null);
+    setTitle('');
+    setCategory(CATEGORIES[0]);
+    setPrice('');
+    setCondition('');
+    setDescription('');
+    setIsSubmitting(false);
+    setSubmitError(null);
+
+    if (user) {
+      setSellerName(user.fullName || 'Sinh viên TNU');
+      setSellerPhone(user.phone || '');
+      setCampus(
+        user.university && TNU_CAMPUSES.some((c) => c.label === user.university)
+          ? user.university
+          : TNU_CAMPUSES[0].label,
+      );
+      setLocation(user.area || 'Khu trọ Z115, Tân Thịnh');
+    } else {
+      setSellerName('Sinh viên TNU');
+      setSellerPhone('');
+      setCampus(TNU_CAMPUSES[0].label);
+      setLocation('Khu trọ Z115, Tân Thịnh');
+    }
+  };
+
+  // Reset form, errors, and AI result when modal closes
+  useEffect(() => {
+    if (!isOpen) {
+      resetForm();
+    }
+  }, [isOpen]);
+
+  // Reset form when active user account changes
+  useEffect(() => {
+    resetForm();
+  }, [user?.id]);
+
+  // Auto-fill user info if logged in
+  useEffect(() => {
+    if (user && isOpen) {
+      if (user.fullName) setSellerName(user.fullName);
+      if (user.phone) setSellerPhone(user.phone);
+      if (user.university && TNU_CAMPUSES.some((c) => c.label === user.university)) {
+        setCampus(user.university);
+      }
+      if (user.area) setLocation(user.area);
+    }
+  }, [user, isOpen]);
+
+  if (!isOpen) return null;
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files) {
+      const selectedFiles = Array.from(e.target.files);
+      const remainingSlots = Math.max(0, 10 - files.length);
+      const addedFilesRaw = selectedFiles.slice(0, remainingSlots);
+      if (addedFilesRaw.length === 0) return;
+
+      const compressedFiles = await Promise.all(
+        addedFilesRaw.map((file) => compressImage(file, 1280, 0.82))
+      );
+
+      const addedPreviews = compressedFiles.map((file) => URL.createObjectURL(file));
+      setFiles((prev) => [...prev, ...compressedFiles]);
+      setPreviewUrls((prev) => [...prev, ...addedPreviews]);
+      e.target.value = '';
+    }
+  };
+
+  const handleRemoveImage = (index: number) => {
+    if (previewUrls[index]) {
+      URL.revokeObjectURL(previewUrls[index]);
+    }
+    setFiles((prev) => prev.filter((_, i) => i !== index));
+    setPreviewUrls((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const handleAiAnalyze = async () => {
+    setIsAnalyzing(true);
+    setAiError(null);
+    try {
+      const formData = new FormData();
+      if (files.length > 0) {
+        formData.append('image', files[0]);
+      }
+      if (quickTitle.trim()) formData.append('title', quickTitle.trim());
+      if (quickCondition) formData.append('condition', quickCondition);
+      if (quickNotes.trim()) formData.append('notes', quickNotes.trim());
+
+      const response = await fetch(`${API_URL}/api/ai/analyze-product`, {
+        method: 'POST',
+        body: formData,
+      });
+
+      if (!response.ok) {
+        const errData = await response.json().catch(() => null);
+        throw new Error(errData?.message || `Lỗi AI API: ${response.statusText}`);
+      }
+
+      const data = await response.json();
+      if (data.suggestedTitle) setTitle(data.suggestedTitle);
+      if (data.category && CATEGORIES.includes(data.category)) setCategory(data.category);
+      if (data.condition) setCondition(data.condition);
+      if (typeof data.suggestedPrice === 'number' && !Number.isNaN(data.suggestedPrice)) {
+        setPrice(data.suggestedPrice);
+      }
+      if (data.description) setDescription(data.description);
+
+      setAiAnalysisResult({
+        priceRange: data.priceRange,
+        reason: data.reason || data.reasoning,
+        referenceNewPrice:
+          typeof data.referenceNewPrice === 'number' && data.referenceNewPrice > 0
+            ? data.referenceNewPrice
+            : null,
+        depreciationNote: data.depreciationNote,
+        marketSources: Array.isArray(data.marketSources) ? data.marketSources : [],
+      });
+    } catch (err: any) {
+      setAiError(err.message || 'Không thể kết nối dịch vụ AI phân tích sản phẩm.');
+    } finally {
+      setIsAnalyzing(false);
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (user?.isBanned) {
+      setSubmitError('Tài khoản của bạn đã bị khóa quyền đăng tin.');
+      return;
+    }
+    const priceNum = Number(price);
+    if (isNaN(priceNum) || priceNum < 1000 || priceNum > 500000000) {
+      setSubmitError('Giá sản phẩm phải từ 1.000đ đến 500.000.000đ.');
+      return;
+    }
+    if (sellerPhone && !/^0\d{9}$/.test(sellerPhone)) {
+      setSubmitError('Số điện thoại phải gồm đúng 10 chữ số và bắt đầu bằng số 0.');
+      return;
+    }
+    if (!title || price === '' || !sellerName) {
+      setSubmitError('Vui lòng điền đầy đủ tiêu đề, giá bán và tên người bán.');
+      return;
+    }
+
+    setIsSubmitting(true);
+    setSubmitError(null);
+
+    try {
+      const formData = new FormData();
+      formData.append('title', title);
+      formData.append('category', category);
+      formData.append('price', String(price));
+      formData.append('condition', condition || 'Đã qua sử dụng');
+      formData.append('campus', campus);
+      formData.append('location', location);
+      formData.append('sellerName', sellerName);
+      formData.append('sellerPhone', sellerPhone);
+      formData.append('description', description);
+
+      files.forEach((file) => {
+        formData.append('images', file);
+      });
+
+      const token = localStorage.getItem('tnu_access_token');
+      const headers: Record<string, string> = {};
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+      }
+
+      const response = await fetch(`${API_URL}/api/products`, {
+        method: 'POST',
+        headers,
+        body: formData,
+      });
+
+      if (!response.ok) {
+        const errData = await response.json().catch(() => null);
+        throw new Error(errData?.message || `Lỗi đăng sản phẩm: ${response.statusText}`);
+      }
+
+      resetForm();
+      onSuccess();
+      onClose();
+    } catch (err: any) {
+      setSubmitError(err.message || 'Không thể đăng sản phẩm lên hệ thống.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+      <div className="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl border border-slate-200 animate-in fade-in zoom-in duration-200 relative max-h-[90vh] overflow-y-auto">
+        <button
+          onClick={onClose}
+          className="absolute top-4 right-4 p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-full transition-colors z-10"
+        >
+          <X className="w-5 h-5" />
+        </button>
+
+        <div className="flex items-center justify-between mb-6 pr-10">
+          <div className="flex items-center gap-3">
+            <div className="w-12 h-12 bg-emerald-100 text-emerald-600 rounded-2xl flex items-center justify-center shadow-inner">
+              <Sparkles className="w-6 h-6 animate-pulse" />
+            </div>
+            <div>
+              <h2 className="text-xl font-bold text-slate-900">Đăng tin Thanh lý bằng AI</h2>
+              <p className="text-xs text-slate-500">
+                Tải ảnh lên để AI tra cứu giá thị trường thực tế và gợi ý giá bán hợp lý
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={resetForm}
+            className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold transition-colors flex items-center gap-1.5 shrink-0"
+            title="Làm mới form"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>Làm mới</span>
+          </button>
+        </div>
+
+        {user?.isBanned && (
+          <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-2xl text-red-700 text-xs flex items-start gap-2">
+            <AlertCircle className="w-5 h-5 shrink-0 text-red-500 mt-0.5" />
+            <div>
+              <span className="font-bold block mb-0.5 text-red-800">Tài khoản của bạn đã bị khóa quyền đăng tin</span>
+              <span>Lý do: {user.banReason || 'Vi phạm quy chế cộng đồng'}. Vui lòng liên hệ <a href="mailto:admin@tnu.edu.vn" className="underline font-semibold">admin@tnu.edu.vn</a> để được hỗ trợ.</span>
+            </div>
+          </div>
+        )}
+
+        {/* Step 1: Upload Images */}
+        <div className="space-y-4 mb-6 bg-slate-50 p-4 rounded-2xl border border-slate-200">
+          <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+            1. Hình ảnh sản phẩm (Tối đa 10 ảnh, ≤ 5MB/ảnh)
+          </label>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            {previewUrls.map((url, idx) => (
+              <div
+                key={idx}
+                className="relative aspect-square rounded-xl overflow-hidden border border-slate-200 bg-white group shadow-sm"
+              >
+                <img src={url} alt={`preview ${idx}`} className="w-full h-full object-cover" />
+                <button
+                  type="button"
+                  onClick={() => handleRemoveImage(idx)}
+                  className="absolute top-1 right-1 bg-red-600/90 text-white p-1 rounded-full opacity-0 group-hover:opacity-100 transition-opacity"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            ))}
+            {files.length < 10 && (
+              <label className="border-2 border-dashed border-emerald-300 hover:border-emerald-500 rounded-xl aspect-square flex flex-col items-center justify-center cursor-pointer bg-emerald-50/50 hover:bg-emerald-50 transition-colors text-emerald-700">
+                <Upload className="w-6 h-6 mb-1 text-emerald-600" />
+                <span className="text-xs font-semibold">Thêm ảnh</span>
+                <input
+                  type="file"
+                  multiple
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={handleFileChange}
+                  className="hidden"
+                />
+              </label>
+            )}
+          </div>
+        </div>
+
+        {/* Quick AI Assist Bar */}
+        <div className="space-y-3 mb-6 bg-emerald-900/5 p-4 rounded-2xl border border-emerald-200/60">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-emerald-900 uppercase tracking-wider flex items-center gap-1.5">
+              <Sparkles className="w-4 h-4 text-emerald-600" />
+              <span>Trợ lý AI Tra cứu giá & Phân tích</span>
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <input
+              type="text"
+              value={quickTitle}
+              onChange={(e) => setQuickTitle(e.target.value)}
+              placeholder="Tên / cấu hình sản phẩm (vd: Dell 15 DC15250 i3...)"
+              className="sm:col-span-2 px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs focus:border-emerald-500 focus:outline-none"
+            />
+            <select
+              value={quickCondition}
+              onChange={(e) => setQuickCondition(e.target.value)}
+              className="px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs focus:border-emerald-500 focus:outline-none text-slate-700"
+            >
+              {AI_CONDITIONS.map((opt) => (
+                <option key={opt.value || 'auto'} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+            <input
+              type="text"
+              value={quickNotes}
+              onChange={(e) => setQuickNotes(e.target.value)}
+              placeholder="Ghi chú thêm (vd: Mua 3 tháng, còn bảo hành)"
+              className="px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs focus:border-emerald-500 focus:outline-none"
+            />
+          </div>
+
+          <button
+            type="button"
+            disabled={isAnalyzing}
+            onClick={handleAiAnalyze}
+            className="w-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold py-2.5 rounded-xl text-xs shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+          >
+            {isAnalyzing ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" />
+                <span>AI đang tra cứu giá thị trường thực tế và tính khấu hao...</span>
+              </>
+            ) : (
+              <>
+                <Sparkles className="w-4 h-4 text-emerald-200" />
+                <span>✨ AI Phân tích & Định giá theo thị trường</span>
+              </>
+            )}
+          </button>
+
+          {aiError && (
+            <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 text-red-500" />
+              <span>{aiError}</span>
+            </div>
+          )}
+
+          {aiAnalysisResult && (
+            <div className="p-3.5 bg-white border border-emerald-200 rounded-xl shadow-sm space-y-2 text-xs">
+              <div className="flex items-center gap-1.5 text-emerald-800 font-bold">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                <span>Kết quả AI định giá có căn cứ thị trường</span>
+              </div>
+
+              {aiAnalysisResult.referenceNewPrice && (
+                <p className="text-slate-700">
+                  <span className="font-semibold">Giá mới thị trường tham khảo:</span>{' '}
+                  <span className="text-slate-900 font-bold">
+                    {aiAnalysisResult.referenceNewPrice.toLocaleString('vi-VN')}đ
+                  </span>
+                </p>
+              )}
+
+              {aiAnalysisResult.priceRange && (
+                <p className="text-slate-700">
+                  <span className="font-semibold">Khoảng giá bán lại hợp lý:</span>{' '}
+                  <span className="text-emerald-700 font-bold">
+                    {aiAnalysisResult.priceRange.min.toLocaleString('vi-VN')}đ -{' '}
+                    {aiAnalysisResult.priceRange.max.toLocaleString('vi-VN')}đ
+                  </span>
+                </p>
+              )}
+
+              {aiAnalysisResult.depreciationNote && (
+                <p className="text-slate-700 bg-emerald-50/70 px-2.5 py-1.5 rounded-lg border border-emerald-100">
+                  <span className="font-semibold text-emerald-800">Khấu hao: </span>
+                  {aiAnalysisResult.depreciationNote}
+                </p>
+              )}
+
+              {aiAnalysisResult.reason && (
+                <p className="text-slate-600 italic">"{aiAnalysisResult.reason}"</p>
+              )}
+
+              {aiAnalysisResult.marketSources && aiAnalysisResult.marketSources.length > 0 && (
+                <div className="pt-1.5 border-t border-slate-100">
+                  <span className="font-semibold text-slate-700 block mb-1.5">
+                    Nguồn tham khảo trực tuyến:
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {aiAnalysisResult.marketSources.map((src, index) => (
+                      <a
+                        key={index}
+                        href={src.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 text-slate-700 rounded-lg border border-slate-200 transition-colors max-w-[220px]"
+                        title={src.title}
+                      >
+                        <ExternalLink className="w-3 h-3 shrink-0" />
+                        <span className="truncate">{src.title}</span>
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Step 2: Detailed Form */}
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-slate-700 flex items-center gap-1">
+                <Tag className="w-3.5 h-3.5 text-emerald-600" />
+                <span>Tiêu đề sản phẩm *</span>
+              </label>
+              <input
+                type="text"
+                required
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="vd: Thanh lý quạt điện mini phòng trọ"
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:border-emerald-500 focus:outline-none"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-slate-700 flex items-center gap-1">
+                <Tag className="w-3.5 h-3.5 text-emerald-600" />
+                <span>Danh mục</span>
+              </label>
+              <select
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:border-emerald-500 focus:outline-none"
+              >
+                {CATEGORIES.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-slate-700 flex items-center gap-1">
+                <DollarSign className="w-3.5 h-3.5 text-emerald-600" />
+                <span>Giá bán (VNĐ) *</span>
+              </label>
+              <input
+                type="number"
+                required
+                min={0}
+                value={price}
+                onChange={(e) => setPrice(e.target.value === '' ? '' : Number(e.target.value))}
+                placeholder="vd: 80000"
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:border-emerald-500 focus:outline-none"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-slate-700 flex items-center gap-1">
+                <Tag className="w-3.5 h-3.5 text-emerald-600" />
+                <span>Tình trạng sản phẩm</span>
+              </label>
+              <input
+                type="text"
+                value={condition}
+                onChange={(e) => setCondition(e.target.value)}
+                placeholder="vd: Mới 95%, ít dùng, còn bảo hành"
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:border-emerald-500 focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-slate-700 flex items-center gap-1">
+                <MapPin className="w-3.5 h-3.5 text-emerald-600" />
+                <span>Trường Đại học (Campus)</span>
+              </label>
+              <select
+                value={campus}
+                onChange={(e) => setCampus(e.target.value)}
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:border-emerald-500 focus:outline-none"
+              >
+                {TNU_CAMPUSES.map((c) => (
+                  <option key={c.code} value={c.label}>
+                    {c.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-slate-700 flex items-center gap-1">
+                <MapPin className="w-3.5 h-3.5 text-emerald-600" />
+                <span>Khu vực trọ / Địa điểm giao dịch</span>
+              </label>
+              <input
+                type="text"
+                value={location}
+                onChange={(e) => setLocation(e.target.value)}
+                placeholder="vd: Khu trọ Z115, Tân Thịnh"
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:border-emerald-500 focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-slate-700 flex items-center gap-1">
+                <User className="w-3.5 h-3.5 text-emerald-600" />
+                <span>Tên người bán / Sinh viên *</span>
+              </label>
+              <input
+                type="text"
+                required
+                value={sellerName}
+                onChange={(e) => setSellerName(e.target.value)}
+                placeholder="vd: Nguyễn Văn A"
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:border-emerald-500 focus:outline-none"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-slate-700 flex items-center gap-1">
+                <Phone className="w-3.5 h-3.5 text-emerald-600" />
+                <span>Số điện thoại / Zalo</span>
+              </label>
+              <input
+                type="text"
+                value={sellerPhone}
+                onChange={(e) => setSellerPhone(e.target.value)}
+                placeholder="vd: 0912345678"
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:border-emerald-500 focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-xs font-bold text-slate-700 flex items-center gap-1">
+              <FileText className="w-3.5 h-3.5 text-emerald-600" />
+              <span>Mô tả chi tiết sản phẩm</span>
+            </label>
+            <textarea
+              rows={3}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Mô tả tình trạng, phụ kiện đi kèm, lý do thanh lý..."
+              className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:border-emerald-500 focus:outline-none"
+            />
+          </div>
+
+          {submitError && (
+            <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 text-red-500" />
+              <span>{submitError}</span>
+            </div>
+          )}
+
+          <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition-colors"
+            >
+              Hủy bỏ
+            </button>
+            <button
+              type="submit"
+              disabled={isSubmitting || user?.isBanned}
+              className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-6 py-2.5 rounded-xl text-xs shadow-md transition-all flex items-center gap-2 disabled:opacity-50"
+            >
+              {isSubmitting ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Đang đăng tin...</span>
+                </>
+              ) : (
+                <span>Đăng tin ngay</span>
+              )}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};

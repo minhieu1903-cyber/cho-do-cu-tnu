@@ -1,0 +1,170 @@
+import { Controller, Get, Post, Patch, Delete, Body, Param, Query, Req, UseGuards, UploadedFiles, UseInterceptors, BadRequestException, ForbiddenException } from '@nestjs/common';
+import { FilesInterceptor } from '@nestjs/platform-express';
+import { ProductsService, ProductWithSellerMeta } from './products.service.js';
+import { Product } from './product.entity.js';
+import { Report } from './report.entity.js';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
+import { OptionalJwtAuthGuard } from '../auth/optional-jwt-auth.guard.js';
+import { AdminGuard } from '../auth/admin.guard.js';
+
+@Controller('products')
+export class ProductsController {
+  constructor(private readonly productsService: ProductsService) {}
+
+  @Get()
+  @UseGuards(OptionalJwtAuthGuard)
+  async findAll(
+    @Req() req: any,
+    @Query('category') category?: string,
+    @Query('search') search?: string,
+    @Query('campus') campus?: string,
+    @Query('location') location?: string,
+  ): Promise<ProductWithSellerMeta[]> {
+    return await this.productsService.findAll({ category, search, campus, location }, req.user);
+  }
+
+  @Get('mine')
+  @UseGuards(JwtAuthGuard)
+  async findMine(@Req() req: any): Promise<Product[]> {
+    const userId = req.user.id;
+    return await this.productsService.findMine(userId);
+  }
+
+  @Get('admin/moderation')
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  async getModerationDashboard() {
+    return await this.productsService.getModerationDashboard();
+  }
+
+  @Get('admin/products/:id')
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  async getProductForAdmin(@Param('id') id: string): Promise<Product> {
+    return await this.productsService.getProductForAdmin(id);
+  }
+
+  @Patch('admin/:id/moderate')
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  async moderateProduct(
+    @Param('id') id: string,
+    @Body() body: { status: 'approved' | 'hidden'; reason?: string },
+  ): Promise<Product> {
+    return await this.productsService.moderateProduct(id, body.status, body.reason);
+  }
+
+  @Patch('admin/:id/appeal')
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  async resolveAppeal(
+    @Param('id') id: string,
+    @Body() body: { action: 'approve' | 'reject'; note?: string },
+  ): Promise<Product> {
+    return await this.productsService.resolveAppeal(id, body.action, body.note);
+  }
+
+  @Patch('admin/reports/:reportId')
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  async resolveReport(
+    @Param('reportId') reportId: string,
+    @Body() body: { action: 'hide_product' | 'dismiss' },
+  ): Promise<Report> {
+    return await this.productsService.resolveReport(reportId, body.action);
+  }
+
+  @Get(':id')
+  @UseGuards(OptionalJwtAuthGuard)
+  async findOne(@Param('id') id: string, @Req() req: any): Promise<ProductWithSellerMeta> {
+    return await this.productsService.findOne(id, req.user);
+  }
+
+  @Post(':id/report')
+  @UseGuards(JwtAuthGuard)
+  async createReport(
+    @Param('id') id: string,
+    @Body() body: { reason: string; details?: string; reporterName?: string },
+    @Req() req: any,
+  ): Promise<Report> {
+    const user = req.user;
+    return await this.productsService.createReport(id, body, user);
+  }
+
+  @Post(':id/appeal')
+  @UseGuards(JwtAuthGuard)
+  async submitAppeal(
+    @Param('id') id: string,
+    @Body() body: { reason: string },
+    @Req() req: any,
+  ): Promise<Product> {
+    const userId = req.user.id;
+    return await this.productsService.submitAppeal(id, userId, body.reason);
+  }
+
+  @Patch(':id/status')
+  @UseGuards(JwtAuthGuard)
+  async updateStatus(
+    @Param('id') id: string,
+    @Body() body: { status: 'Đang bán' | 'Đã bán' },
+    @Req() req: any,
+  ): Promise<Product> {
+    if (req.user?.isBanned) {
+      throw new ForbiddenException('Tài khoản của bạn đã bị khóa quyền thao tác tin đăng');
+    }
+    const userId = req.user.id;
+    return await this.productsService.updateStatus(id, body.status, userId);
+  }
+
+  @Patch(':id')
+  @UseGuards(JwtAuthGuard)
+  async updateProduct(
+    @Param('id') id: string,
+    @Body() body: any,
+    @Req() req: any,
+  ): Promise<Product> {
+    if (req.user?.isBanned) {
+      throw new ForbiddenException('Tài khoản của bạn đã bị khóa quyền thao tác tin đăng');
+    }
+    const userId = req.user.id;
+    return await this.productsService.updateProduct(id, userId, body);
+  }
+
+  @Delete(':id')
+  @UseGuards(JwtAuthGuard)
+  async remove(@Param('id') id: string, @Req() req: any): Promise<{ message: string }> {
+    const userId = req.user.id;
+    return await this.productsService.remove(id, userId);
+  }
+
+  @Post()
+  @UseGuards(JwtAuthGuard)
+  @UseInterceptors(
+    FilesInterceptor('images', 10, {
+      limits: { fileSize: 5 * 1024 * 1024 },
+      fileFilter: (req, file, cb) => {
+        if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.mimetype)) {
+          return cb(new BadRequestException('Chỉ chấp nhận định dạng ảnh image/jpeg, image/png, image/webp'), false);
+        }
+        cb(null, true);
+      },
+    }),
+  )
+  async create(
+    @Req() req: any,
+    @UploadedFiles() files: Express.Multer.File[],
+    @Body()
+    createProductDto: any,
+  ): Promise<Product> {
+    const user = req.user;
+    if (user?.isBanned) {
+      throw new ForbiddenException(
+        `Tài khoản của bạn đã bị khóa. Lý do: ${user.banReason || 'Vi phạm quy chế'}. Vui lòng liên hệ admin@tnu.edu.vn`,
+      );
+    }
+    if (user) {
+      createProductDto.userId = user.id;
+      createProductDto.isBanned = user.isBanned;
+      createProductDto.banReason = user.banReason;
+      if (!createProductDto.sellerName) {
+        createProductDto.sellerName = user.fullName;
+      }
+    }
+    return await this.productsService.create(createProductDto, files);
+  }
+}

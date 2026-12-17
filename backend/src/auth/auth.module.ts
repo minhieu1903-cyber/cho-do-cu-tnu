@@ -1,0 +1,38 @@
+import { Module } from '@nestjs/common';
+import { JwtModule } from '@nestjs/jwt';
+import { PassportModule } from '@nestjs/passport';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { AuthService } from './auth.service.js';
+import { AuthController } from './auth.controller.js';
+import { JwtStrategy } from './jwt.strategy.js';
+import { JwtAuthGuard } from './jwt-auth.guard.js';
+import { OptionalJwtAuthGuard } from './optional-jwt-auth.guard.js';
+import { AdminGuard } from './admin.guard.js';
+import { User } from '../users/user.entity.js';
+import { SupabaseModule } from '../supabase/supabase.module.js';
+import { AiModule } from '../ai/ai.module.js';
+
+@Module({
+  imports: [
+    ConfigModule,
+    PassportModule.register({ defaultStrategy: 'jwt' }),
+    JwtModule.registerAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: async (configService: ConfigService) => ({
+        secret: configService.get<string>('JWT_SECRET') || 'super-secret-jwt-key-change-in-production',
+        signOptions: {
+          expiresIn: '7d',
+        },
+      }),
+    }),
+    TypeOrmModule.forFeature([User]),
+    SupabaseModule,
+    AiModule,
+  ],
+  controllers: [AuthController],
+  providers: [AuthService, JwtStrategy, JwtAuthGuard, OptionalJwtAuthGuard, AdminGuard],
+  exports: [AuthService, JwtStrategy, PassportModule, JwtAuthGuard, OptionalJwtAuthGuard, AdminGuard],
+})
+export class AuthModule {}
