@@ -21,7 +21,7 @@ import { ProfileModal } from './components/ProfileModal';
 import { AdminModerationModal } from './components/AdminModerationModal';
 import { ChatModal } from './components/ChatModal';
 import { AiChatbotWidget } from './components/AiChatbotWidget';
-import { Loader2, RefreshCw, AlertCircle, AlertTriangle, ShoppingBag, Heart, MapPin, X } from 'lucide-react';
+import { Loader2, RefreshCw, AlertCircle, ShoppingBag, Heart, MapPin } from 'lucide-react';
 import { API_URL } from './config';
 
 function sortConversations(list: ChatConversation[]): ChatConversation[] {
@@ -69,12 +69,11 @@ export function App() {
   const [isViewingFavorites, setIsViewingFavorites] = useState<boolean>(false);
   const [isMyListingsOpen, setIsMyListingsOpen] = useState<boolean>(false);
   const [hiddenListingsCount, setHiddenListingsCount] = useState<number>(0);
-  const [isHiddenBannerDismissed, setIsHiddenBannerDismissed] = useState<boolean>(false);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [isAdminModalOpen, setIsAdminModalOpen] = useState(false);
   const [isLogoutConfirmOpen, setIsLogoutConfirmOpen] = useState(false);
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
+  const [isAiChatOpen, setIsAiChatOpen] = useState(false);
 
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [isDetailOpen, setIsDetailOpen] = useState<boolean>(false);
@@ -364,9 +363,6 @@ export function App() {
       if (Array.isArray(data)) {
         const count = data.filter((item) => item.moderationStatus === 'hidden').length;
         setHiddenListingsCount(count);
-        if (count === 0) {
-          setIsHiddenBannerDismissed(false);
-        }
       }
     } catch {
       // Bỏ qua lỗi mạng tạm thời
@@ -374,7 +370,6 @@ export function App() {
   }, [user?.id]);
 
   useEffect(() => {
-    setIsHiddenBannerDismissed(false);
     fetchHiddenListingsCount();
   }, [fetchHiddenListingsCount]);
 
@@ -515,7 +510,6 @@ export function App() {
     setConversations([]);
     setUser(null);
     setHiddenListingsCount(0);
-    setIsHiddenBannerDismissed(false);
     setIsMyListingsOpen(false);
     setIsAdminModalOpen(false);
     setIsProfileModalOpen(false);
@@ -524,6 +518,7 @@ export function App() {
     setIsViewingFavorites(false);
     setIsLogoutConfirmOpen(false);
     setIsMobileSidebarOpen(false);
+    setIsAiChatOpen(false);
   };
 
   const handleSelectExplore = () => {
@@ -531,15 +526,21 @@ export function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const visibleHiddenListingsCount = user && user.role !== 'admin' ? hiddenListingsCount : 0;
+  const visibleUnreadMessagesCount = user ? totalUnreadMessages : 0;
+  const hasMobileAlertDot = visibleUnreadMessagesCount > 0 || visibleHiddenListingsCount > 0;
+
   const activeSidebarItem: SidebarActiveItem = isAdminModalOpen
     ? 'admin'
     : isMyListingsOpen
       ? 'my-listings'
       : isChatOpen
         ? 'messages'
-        : isViewingFavorites
-          ? 'favorites'
-          : 'explore';
+        : isAiChatOpen
+          ? 'ai-chat'
+          : isViewingFavorites
+            ? 'favorites'
+            : 'explore';
 
   // Client-side filtering for verifiedOnly, favorites, hideSold, location and sorting
   let filteredProducts = products.filter((p) => {
@@ -568,10 +569,8 @@ export function App() {
         user={user}
         activeItem={activeSidebarItem}
         favoritesCount={favorites.length}
-        unreadMessagesCount={user ? totalUnreadMessages : 0}
-        hiddenListingsCount={user ? hiddenListingsCount : 0}
-        isCollapsed={isSidebarCollapsed}
-        onToggleCollapse={() => setIsSidebarCollapsed((prev) => !prev)}
+        unreadMessagesCount={visibleUnreadMessagesCount}
+        hiddenListingsCount={visibleHiddenListingsCount}
         isMobileOpen={isMobileSidebarOpen}
         onCloseMobile={() => setIsMobileSidebarOpen(false)}
         onSelectExplore={handleSelectExplore}
@@ -579,6 +578,7 @@ export function App() {
         onOpenChatModal={handleOpenChatModal}
         onSelectFavorites={() => setIsViewingFavorites(true)}
         onOpenMyListingsModal={() => setIsMyListingsOpen(true)}
+        onOpenAiChat={() => setIsAiChatOpen(true)}
         onOpenAdminModal={() => setIsAdminModalOpen(true)}
         onOpenProfileModal={() => setIsProfileModalOpen(true)}
         onOpenLoginModal={() => openModal('login')}
@@ -591,45 +591,14 @@ export function App() {
           onSearchChange={(val) => handleFilterChange({ search: val })}
           onOpenMobileMenu={() => setIsMobileSidebarOpen(true)}
           onSelectHome={handleSelectExplore}
+          hiddenListingsCount={visibleHiddenListingsCount}
+          hasMobileAlertDot={hasMobileAlertDot}
+          onOpenMyListings={() => setIsMyListingsOpen(true)}
         />
-
-      {user && user.role !== 'admin' && hiddenListingsCount > 0 && !isHiddenBannerDismissed && (
-        <div
-          role="alert"
-          className="bg-rose-50/90 text-rose-900 border-b border-rose-200"
-        >
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-2.5 text-xs sm:text-sm">
-            <div className="flex items-start sm:items-center gap-2 min-w-0 flex-1">
-              <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5 sm:mt-0" strokeWidth={1.75} />
-              <p className="font-medium leading-snug">
-                Bạn có <strong className="font-bold tabular-nums">{hiddenListingsCount}</strong> bài đăng đang bị tạm ẩn do vi phạm quy chế. Vui lòng gửi kháng cáo với Quản trị viên trước khi bài bị xóa vĩnh viễn.
-              </p>
-            </div>
-            <div className="flex items-center gap-2 shrink-0 ml-auto">
-              <button
-                type="button"
-                onClick={() => setIsMyListingsOpen(true)}
-                className="bg-rose-600 hover:bg-rose-700 text-white font-semibold px-3 py-1.5 rounded-lg text-xs shadow-xs transition-colors whitespace-nowrap"
-              >
-                Xem &amp; Kháng cáo ngay
-              </button>
-              <button
-                type="button"
-                onClick={() => setIsHiddenBannerDismissed(true)}
-                aria-label="Đóng thông báo cảnh báo"
-                title="Đóng tạm trong phiên này"
-                className="p-1 text-rose-500 hover:text-rose-700 hover:bg-rose-100 rounded-lg transition-colors"
-              >
-                <X className="w-4 h-4" strokeWidth={1.75} />
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       <Banner totalProducts={totalProducts} />
 
-      <main className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 flex-1 w-full pb-20">
+      <main className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 flex-1 w-full pb-24">
         {filters.location && (
           <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-2xl mb-4 sm:mb-6 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm shadow-sm">
             <div className="flex items-center gap-2 font-medium min-w-0">
@@ -919,6 +888,8 @@ export function App() {
       {/* AI Chatbot Floating Widget */}
       <AiChatbotWidget
         user={user}
+        isOpen={isAiChatOpen}
+        onOpenChange={setIsAiChatOpen}
         onSelectProduct={(p) => {
           const matched = products.find((item) => item.id === p.id) || p;
           setSelectedProduct(matched);

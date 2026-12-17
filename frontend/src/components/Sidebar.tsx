@@ -6,16 +6,21 @@ import {
   MessageCircle,
   Heart,
   ClipboardList,
+  Sparkles,
   ShieldCheck,
   LogOut,
   LogIn,
   CheckCircle2,
-  PanelLeftClose,
-  PanelLeftOpen,
   X,
 } from 'lucide-react';
 
-export type SidebarActiveItem = 'explore' | 'messages' | 'favorites' | 'my-listings' | 'admin';
+export type SidebarActiveItem =
+  | 'explore'
+  | 'messages'
+  | 'favorites'
+  | 'my-listings'
+  | 'ai-chat'
+  | 'admin';
 
 interface SidebarProps {
   user: any | null;
@@ -23,8 +28,6 @@ interface SidebarProps {
   favoritesCount: number;
   unreadMessagesCount: number;
   hiddenListingsCount: number;
-  isCollapsed: boolean;
-  onToggleCollapse: () => void;
   isMobileOpen: boolean;
   onCloseMobile: () => void;
   onSelectExplore: () => void;
@@ -32,6 +35,7 @@ interface SidebarProps {
   onOpenChatModal: () => void;
   onSelectFavorites: () => void;
   onOpenMyListingsModal: () => void;
+  onOpenAiChat: () => void;
   onOpenAdminModal: () => void;
   onOpenProfileModal: () => void;
   onOpenLoginModal: () => void;
@@ -48,8 +52,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
   favoritesCount,
   unreadMessagesCount,
   hiddenListingsCount,
-  isCollapsed,
-  onToggleCollapse,
   isMobileOpen,
   onCloseMobile,
   onSelectExplore,
@@ -57,6 +59,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onOpenChatModal,
   onSelectFavorites,
   onOpenMyListingsModal,
+  onOpenAiChat,
   onOpenAdminModal,
   onOpenProfileModal,
   onOpenLoginModal,
@@ -94,6 +97,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       icon: Compass,
       badge: 0,
       badgeTone: 'neutral' as const,
+      tooltipSuffix: '',
       onClick: onSelectExplore,
       visible: true,
     },
@@ -103,6 +107,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       icon: MessageCircle,
       badge: user ? unreadMessagesCount : 0,
       badgeTone: 'danger' as const,
+      tooltipSuffix: '',
       onClick: onOpenChatModal,
       visible: true,
     },
@@ -112,6 +117,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       icon: Heart,
       badge: favoritesCount,
       badgeTone: 'emerald' as const,
+      tooltipSuffix: '',
       onClick: onSelectFavorites,
       visible: true,
     },
@@ -129,21 +135,36 @@ export const Sidebar: React.FC<SidebarProps> = ({
       visible: Boolean(user && !isAdmin),
     },
     {
+      id: 'ai-chat' as const,
+      label: 'Trợ lý AI',
+      icon: Sparkles,
+      badge: 0,
+      badgeTone: 'neutral' as const,
+      tooltipSuffix: '',
+      onClick: onOpenAiChat,
+      visible: true,
+    },
+    {
       id: 'admin' as const,
       label: 'Bảng Quản trị',
       icon: ShieldCheck,
       badge: 0,
       badgeTone: 'neutral' as const,
+      tooltipSuffix: '',
       onClick: onOpenAdminModal,
       visible: isAdmin,
     },
   ].filter((item) => item.visible);
 
-  const renderBadge = (count: number, tone: 'danger' | 'emerald' | 'neutral', isActive: boolean) => {
+  const renderBadge = (
+    count: number,
+    tone: 'danger' | 'emerald' | 'neutral',
+    isActive: boolean,
+  ) => {
     if (count <= 0) return null;
     const toneClass =
       tone === 'danger'
-        ? 'bg-red-600 text-white'
+        ? 'bg-rose-500 text-white'
         : tone === 'emerald'
           ? isActive
             ? 'bg-emerald-600 text-white'
@@ -159,50 +180,30 @@ export const Sidebar: React.FC<SidebarProps> = ({
     );
   };
 
-  const renderCollapsedBadge = (count: number, tone: 'danger' | 'emerald' | 'neutral') => {
-    if (count <= 0) return null;
-    const toneClass = tone === 'danger' ? 'bg-red-600 text-white' : 'bg-emerald-600 text-white';
-    return (
-      <span
-        className={`absolute top-1 right-1 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-semibold inline-flex items-center justify-center tabular-nums ring-2 ring-white ${toneClass}`}
-      >
-        {formatBadgeCount(count)}
-      </span>
-    );
-  };
-
-  const renderSidebarContent = (collapsed: boolean, isDrawer: boolean) => (
-    <div className="flex flex-col h-full p-3">
+  const renderSidebarContent = (isDrawer: boolean) => (
+    <div className="flex flex-col h-full p-3.5">
       {/* Sidebar Header / Brand */}
-      <div
-        className={`flex items-center ${
-          collapsed ? 'justify-center' : 'justify-between gap-2 px-1'
-        } pb-3 mb-2`}
-      >
+      <div className="flex items-center justify-between gap-2 px-1 pb-4">
         <button
           type="button"
           onClick={() => handleAction(onSelectExplore, isDrawer)}
           title="Chợ Đồ Cũ TNU - ĐH Thái Nguyên"
-          className={`flex items-center gap-2.5 min-w-0 text-left rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${
-            collapsed ? 'justify-center' : ''
-          }`}
+          className="flex items-center gap-2.5 min-w-0 text-left rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
         >
           <div className="w-10 h-10 bg-emerald-600 rounded-xl flex items-center justify-center text-white shadow-xs shrink-0">
             <ShoppingBag className="w-5 h-5" strokeWidth={1.85} />
           </div>
-          {!collapsed && (
-            <div className="min-w-0">
-              <div className="font-bold text-[15px] text-slate-900 tracking-tight leading-tight truncate">
-                Chợ Đồ Cũ TNU
-              </div>
-              <div className="text-xs text-slate-500 leading-tight truncate mt-0.5">
-                ĐH Thái Nguyên
-              </div>
+          <div className="min-w-0">
+            <div className="font-bold text-[15px] text-slate-900 tracking-tight leading-tight truncate">
+              Chợ Đồ Cũ TNU
             </div>
-          )}
+            <div className="text-xs text-slate-500 leading-tight truncate mt-0.5">
+              ĐH Thái Nguyên
+            </div>
+          </div>
         </button>
 
-        {isDrawer ? (
+        {isDrawer && (
           <button
             type="button"
             onClick={onCloseMobile}
@@ -211,35 +212,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
           >
             <X className="w-5 h-5" strokeWidth={1.85} />
           </button>
-        ) : (
-          !collapsed && (
-            <button
-              type="button"
-              onClick={onToggleCollapse}
-              title="Thu gọn thanh bên"
-              aria-label="Thu gọn thanh bên"
-              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors shrink-0"
-            >
-              <PanelLeftClose className="w-[18px] h-[18px]" strokeWidth={1.75} />
-            </button>
-          )
         )}
       </div>
-
-      {/* Expand button when collapsed on desktop */}
-      {!isDrawer && collapsed && (
-        <div className="flex justify-center mb-3">
-          <button
-            type="button"
-            onClick={onToggleCollapse}
-            title="Mở rộng thanh bên"
-            aria-label="Mở rộng thanh bên"
-            className="w-10 h-9 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors inline-flex items-center justify-center"
-          >
-            <PanelLeftOpen className="w-[18px] h-[18px]" strokeWidth={1.75} />
-          </button>
-        </div>
-      )}
 
       {/* Primary CTA: + Đăng tin mới (hidden for Admin per RBAC) */}
       {!isAdmin && (
@@ -247,37 +221,34 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <button
             type="button"
             onClick={() => handleAction(onOpenCreateModal, isDrawer)}
-            title="Đăng tin mới"
-            aria-label="Đăng tin mới"
-            className={`bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-semibold rounded-xl shadow-sm transition-all inline-flex items-center justify-center gap-2 ${
-              collapsed ? 'w-12 h-11 mx-auto flex' : 'w-full py-2.5 px-4 text-sm'
-            }`}
+            className="w-full py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white text-sm font-semibold rounded-xl shadow-sm transition-all inline-flex items-center justify-center gap-2"
           >
             <Plus className="w-[18px] h-[18px] shrink-0" strokeWidth={2.25} />
-            {!collapsed && <span>Đăng tin mới</span>}
+            <span>Đăng tin mới</span>
           </button>
         </div>
       )}
 
       {/* Main Navigation */}
-      <nav aria-label="Điều hướng chính" className="flex-1 overflow-y-auto scrollbar-thin space-y-1.5 py-0.5">
+      <nav
+        aria-label="Điều hướng chính"
+        className="flex-1 overflow-y-auto scrollbar-thin space-y-1.5 py-0.5"
+      >
         {navItems.map((item) => {
           const Icon = item.icon;
           const isActive = activeItem === item.id;
-          const tooltip = `${item.label}${item.tooltipSuffix || ''}${
-            item.badge > 0 && !item.tooltipSuffix ? ` (${item.badge})` : ''
-          }`;
+          const tooltip = item.tooltipSuffix
+            ? `${item.label}${item.tooltipSuffix}`
+            : undefined;
 
           return (
             <button
               key={item.id}
               type="button"
               onClick={() => handleAction(item.onClick, isDrawer)}
-              title={collapsed || item.tooltipSuffix ? tooltip : undefined}
+              title={tooltip}
               aria-current={isActive ? 'page' : undefined}
-              className={`relative w-full min-h-[44px] rounded-xl transition-colors flex items-center text-sm ${
-                collapsed ? 'justify-center px-0' : 'gap-3 px-3.5'
-              } ${
+              className={`relative w-full min-h-[44px] rounded-xl transition-colors flex items-center gap-3 px-3.5 text-sm ${
                 isActive
                   ? 'bg-emerald-50 text-emerald-700 font-semibold'
                   : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 font-medium'
@@ -289,10 +260,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 } ${item.id === 'favorites' && isActive ? 'fill-emerald-600/20' : ''}`}
                 strokeWidth={isActive ? 2 : 1.75}
               />
-              {!collapsed && <span className="truncate">{item.label}</span>}
-              {!collapsed
-                ? renderBadge(item.badge, item.badgeTone, isActive)
-                : renderCollapsedBadge(item.badge, item.badgeTone)}
+              <span className="truncate">{item.label}</span>
+              {renderBadge(item.badge, item.badgeTone, isActive)}
             </button>
           );
         })}
@@ -306,16 +275,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <button
               type="button"
               onClick={() => handleAction(onOpenProfileModal, isDrawer)}
-              title={
-                collapsed
-                  ? `${user.fullName || user.email} — Xem hồ sơ cá nhân`
-                  : isAdmin
-                    ? 'Xem hồ sơ Quản trị viên'
-                    : 'Xem hồ sơ cá nhân'
-              }
-              className={`w-full rounded-xl hover:bg-slate-100 transition-colors flex items-center text-left group ${
-                collapsed ? 'justify-center p-2' : 'gap-3 p-2.5'
-              }`}
+              title={isAdmin ? 'Xem hồ sơ Quản trị viên' : 'Xem hồ sơ cá nhân'}
+              className="w-full rounded-xl hover:bg-slate-100 transition-colors flex items-center gap-3 p-2.5 text-left group"
             >
               <div className="relative shrink-0">
                 {user.avatarUrl ? (
@@ -335,72 +296,59 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     {(user.fullName || user.email || 'U').charAt(0).toUpperCase()}
                   </div>
                 )}
-                {collapsed && !isAdmin && user.isVerified && (
-                  <span className="absolute -bottom-0.5 -right-0.5 bg-white rounded-full p-[1px]">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" strokeWidth={2.25} />
-                  </span>
-                )}
               </div>
 
-              {!collapsed && (
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <span className="text-sm font-semibold text-slate-900 group-hover:text-emerald-700 transition-colors truncate">
-                      {user.fullName || user.email}
-                    </span>
-                    {!isAdmin && user.isVerified && (
-                      <CheckCircle2
-                        className="w-4 h-4 text-emerald-600 shrink-0"
-                        strokeWidth={2}
-                        aria-label="Sinh viên đã xác thực"
-                      />
-                    )}
-                  </div>
-                  <div className="mt-0.5 flex items-center gap-1.5">
-                    {isAdmin ? (
-                      <span className="inline-flex items-center bg-amber-50 text-amber-800 border border-amber-200/80 text-[11px] font-semibold px-2 py-0.5 rounded-md leading-none">
-                        Quản trị viên
-                      </span>
-                    ) : user.isVerified ? (
-                      <span className="text-xs text-emerald-700 font-medium truncate">
-                        SV đã xác thực
-                      </span>
-                    ) : (
-                      <span className="text-xs text-slate-500 truncate">
-                        Xem hồ sơ cá nhân
-                      </span>
-                    )}
-                  </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span className="text-sm font-semibold text-slate-900 group-hover:text-emerald-700 transition-colors truncate">
+                    {user.fullName || user.email}
+                  </span>
+                  {!isAdmin && user.isVerified && (
+                    <CheckCircle2
+                      className="w-4 h-4 text-emerald-600 shrink-0"
+                      strokeWidth={2}
+                      aria-label="Sinh viên đã xác thực"
+                    />
+                  )}
                 </div>
-              )}
+                <div className="mt-0.5 flex items-center gap-1.5">
+                  {isAdmin ? (
+                    <span className="inline-flex items-center bg-amber-50 text-amber-800 border border-amber-200/80 text-[11px] font-semibold px-2 py-0.5 rounded-md leading-none">
+                      Quản trị viên
+                    </span>
+                  ) : user.isVerified ? (
+                    <span className="text-xs text-emerald-700 font-medium truncate">
+                      SV đã xác thực
+                    </span>
+                  ) : (
+                    <span className="text-xs text-slate-500 truncate">
+                      Xem hồ sơ cá nhân
+                    </span>
+                  )}
+                </div>
+              </div>
             </button>
 
             {/* Clearly separated Logout button */}
             <button
               type="button"
               onClick={() => handleAction(onRequestLogout, isDrawer)}
-              title={collapsed ? 'Đăng xuất' : undefined}
               aria-label="Đăng xuất"
-              className={`mt-2 w-full min-h-[44px] rounded-xl text-sm font-medium text-slate-600 hover:bg-red-50 hover:text-red-600 transition-colors flex items-center ${
-                collapsed ? 'justify-center px-0' : 'gap-3 px-3.5'
-              }`}
+              className="mt-2 w-full min-h-[44px] rounded-xl text-sm font-medium text-slate-600 hover:bg-red-50 hover:text-red-600 transition-colors flex items-center gap-3 px-3.5"
             >
               <LogOut className="w-5 h-5 shrink-0" strokeWidth={1.75} />
-              {!collapsed && <span>Đăng xuất</span>}
+              <span>Đăng xuất</span>
             </button>
           </div>
         ) : (
           <button
             type="button"
             onClick={() => handleAction(onOpenLoginModal, isDrawer)}
-            title={collapsed ? 'Đăng nhập / Đăng ký' : undefined}
             aria-label="Đăng nhập / Đăng ký"
-            className={`w-full min-h-[44px] rounded-xl border border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300 text-slate-700 hover:text-slate-900 text-sm font-semibold transition-colors inline-flex items-center justify-center gap-2 ${
-              collapsed ? 'px-0' : 'px-4'
-            }`}
+            className="w-full min-h-[44px] px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300 text-slate-700 hover:text-slate-900 text-sm font-semibold transition-colors inline-flex items-center justify-center gap-2"
           >
             <LogIn className="w-[18px] h-[18px] text-slate-500 shrink-0" strokeWidth={1.85} />
-            {!collapsed && <span>Đăng nhập / Đăng ký</span>}
+            <span>Đăng nhập / Đăng ký</span>
           </button>
         )}
       </div>
@@ -412,11 +360,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/* Desktop Sticky Sidebar (lg+) */}
       <aside
         aria-label="Thanh điều hướng bên trái"
-        className={`hidden lg:flex lg:flex-col h-screen sticky top-0 bg-white border-r border-slate-200 shrink-0 z-30 transition-[width] duration-200 ease-out ${
-          isCollapsed ? 'w-20' : 'w-64'
-        }`}
+        className="hidden lg:flex lg:flex-col w-64 h-screen sticky top-0 bg-white border-r border-slate-200 shrink-0 z-30"
       >
-        {renderSidebarContent(isCollapsed, false)}
+        {renderSidebarContent(false)}
       </aside>
 
       {/* Mobile & Tablet Slide-over Drawer (< lg) */}
@@ -441,7 +387,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             isMobileOpen ? 'translate-x-0' : '-translate-x-full'
           }`}
         >
-          {renderSidebarContent(false, true)}
+          {renderSidebarContent(true)}
         </aside>
       </div>
     </>

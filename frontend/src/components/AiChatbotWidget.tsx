@@ -8,7 +8,6 @@ import {
   Loader2,
   MapPin,
   AlertCircle,
-  MessageCircle,
   ChevronRight,
 } from 'lucide-react';
 import { API_URL } from '../config';
@@ -30,6 +29,8 @@ const QUICK_PROMPTS = [
 interface AiChatbotWidgetProps {
   user: any | null;
   onSelectProduct: (product: Product) => void;
+  isOpen?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
 function getOrCreateGuestSessionId(): string {
@@ -130,8 +131,21 @@ function normalizeHistoryMessage(raw: any, index: number): AiChatMessageItem | n
 export const AiChatbotWidget: React.FC<AiChatbotWidgetProps> = ({
   user,
   onSelectProduct,
+  isOpen: controlledIsOpen,
+  onOpenChange,
 }) => {
-  const [isOpen, setIsOpen] = useState(false);
+  const [internalIsOpen, setInternalIsOpen] = useState(false);
+  const isOpen = controlledIsOpen !== undefined ? controlledIsOpen : internalIsOpen;
+  const setIsOpen = useCallback(
+    (next: boolean | ((prev: boolean) => boolean)) => {
+      const resolved = typeof next === 'function' ? next(isOpen) : next;
+      if (controlledIsOpen === undefined) {
+        setInternalIsOpen(resolved);
+      }
+      onOpenChange?.(resolved);
+    },
+    [controlledIsOpen, isOpen, onOpenChange],
+  );
   const [sessionId, setSessionId] = useState<string>(() => getOrCreateGuestSessionId());
   const [messages, setMessages] = useState<AiChatMessageItem[]>([]);
   const [inputValue, setInputValue] = useState('');
@@ -376,7 +390,7 @@ export const AiChatbotWidget: React.FC<AiChatbotWidgetProps> = ({
       {isOpen && (
         <section
           aria-label="Chatbot AI TNU Market"
-          className="fixed inset-x-3 bottom-4 h-[78dvh] max-h-[calc(100dvh-2rem)] sm:inset-auto sm:right-5 sm:bottom-[80px] sm:w-[400px] sm:h-[580px] sm:max-h-[calc(100dvh-6.5rem)] z-40 bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden"
+          className="fixed inset-x-3 bottom-4 h-[78dvh] max-h-[calc(100dvh-2rem)] sm:inset-auto sm:right-6 sm:bottom-[92px] sm:w-[420px] sm:h-[600px] sm:max-h-[calc(100dvh-7.5rem)] z-40 bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden"
         >
           {/* Header */}
           <div className="bg-white border-b border-slate-200/80 text-slate-900 px-4 py-3 flex items-center justify-between gap-2 shrink-0">
@@ -477,7 +491,7 @@ export const AiChatbotWidget: React.FC<AiChatbotWidgetProps> = ({
                       className={`flex flex-col ${isUser ? 'items-end' : 'items-start'} gap-1.5`}
                     >
                       <div
-                        className={`max-w-[88%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed shadow-2xs ${
+                        className={`max-w-[88%] rounded-2xl px-3.5 py-2.5 text-[13px] leading-relaxed shadow-2xs ${
                           isUser
                             ? 'bg-emerald-600 text-white rounded-br-md'
                             : 'bg-white text-slate-800 border border-slate-200 rounded-bl-md'
@@ -585,7 +599,7 @@ export const AiChatbotWidget: React.FC<AiChatbotWidgetProps> = ({
               onChange={(e) => setInputValue(e.target.value)}
               disabled={isSending}
               placeholder="Hỏi tìm đồ cũ, giá cả, khu vực..."
-              className="flex-1 bg-slate-50 border border-slate-200 rounded-2xl px-3.5 py-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-emerald-500 focus:outline-none disabled:opacity-60"
+              className="flex-1 bg-slate-50 border border-slate-200 rounded-2xl px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-emerald-500 focus:outline-none disabled:opacity-60"
             />
             <button
               type="submit"
@@ -608,18 +622,18 @@ export const AiChatbotWidget: React.FC<AiChatbotWidgetProps> = ({
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
         aria-label={isOpen ? 'Đóng trợ lý AI' : 'Mở trợ lý AI TNU Market'}
-        className={`fixed bottom-5 right-5 min-h-[48px] px-5 py-3 items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm sm:text-[15px] font-semibold rounded-full shadow-lg shadow-emerald-600/30 hover:shadow-xl hover:shadow-emerald-600/35 transition-all active:scale-[0.98] ${
+        className={`fixed bottom-5 right-4 sm:bottom-6 sm:right-6 h-12 px-5 sm:h-14 sm:px-6 items-center gap-2 sm:gap-2.5 bg-gradient-to-r from-emerald-600 via-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-[15px] sm:text-base font-semibold rounded-full shadow-xl shadow-emerald-600/30 ring-4 ring-emerald-500/15 hover:scale-105 active:scale-[0.98] transition-all cursor-pointer ${
           isOpen ? 'hidden sm:inline-flex z-40' : 'inline-flex z-30'
         }`}
       >
         {isOpen ? (
           <>
-            <X className="w-5 h-5 shrink-0" strokeWidth={2} />
+            <X className="w-5 h-5 sm:w-6 sm:h-6 shrink-0" strokeWidth={2.2} />
             <span>Đóng chat AI</span>
           </>
         ) : (
           <>
-            <MessageCircle className="w-5 h-5 shrink-0" strokeWidth={2} />
+            <Sparkles className="w-5 h-5 sm:w-6 sm:h-6 shrink-0" strokeWidth={2} />
             <span>Trợ lý AI</span>
           </>
         )}
