@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { AlertTriangle, Bell, Menu, Search, ShoppingBag, X } from 'lucide-react';
+import { AlertTriangle, Bell, Menu, Search, ShoppingBag, Sparkles, X } from 'lucide-react';
 
 interface NavbarProps {
   searchTerm: string;
@@ -9,6 +9,7 @@ interface NavbarProps {
   hiddenListingsCount: number;
   hasMobileAlertDot: boolean;
   onOpenMyListings: () => void;
+  onOpenAiChat: () => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -19,6 +20,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   hiddenListingsCount,
   hasMobileAlertDot,
   onOpenMyListings,
+  onOpenAiChat,
 }) => {
   const [isNotifOpen, setIsNotifOpen] = useState(false);
   const notifContainerRef = useRef<HTMLDivElement | null>(null);
@@ -92,11 +94,8 @@ export const Navbar: React.FC<NavbarProps> = ({
           </button>
         </div>
 
-        {/* Desktop balance spacer so search bar stays visually centered alongside right bell */}
-        <div className="hidden lg:block w-10 shrink-0" aria-hidden="true" />
-
-        {/* Center: Spacious Search Bar */}
-        <div className="flex-1 min-w-0 max-w-2xl">
+        {/* Search Bar: Centered on mobile/tablet, flush-left with content on desktop */}
+        <div className="flex-1 min-w-0 max-w-2xl lg:w-full lg:max-w-xl">
           <div className="relative">
             <Search
               className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none"
@@ -123,8 +122,9 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
         </div>
 
-        {/* Right: Notification Bell & Popover */}
-        <div ref={notifContainerRef} className="relative shrink-0">
+        {/* Right: Notification Bell & Desktop Quick AI Button */}
+        <div className="flex items-center gap-2.5 shrink-0">
+          <div ref={notifContainerRef} className="relative shrink-0">
           <button
             type="button"
             onClick={() => setIsNotifOpen((prev) => !prev)}
@@ -217,7 +217,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                       <Bell className="w-5 h-5" strokeWidth={1.75} />
                     </div>
                     <p className="text-sm font-medium text-slate-700">
-                      Hiện chưa có thông báo mới
+                      Chưa có thông báo mới
                     </p>
                     <p className="text-xs text-slate-500">
                       Các cảnh báo kiểm duyệt hoặc cập nhật quan trọng sẽ hiển thị tại đây.
@@ -227,6 +227,16 @@ export const Navbar: React.FC<NavbarProps> = ({
               </div>
             </div>
           )}
+          </div>
+
+          <button
+            type="button"
+            onClick={onOpenAiChat}
+            className="hidden lg:inline-flex items-center gap-2 h-10 px-3.5 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 hover:border-emerald-300 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <Sparkles className="w-4 h-4 text-emerald-600 shrink-0" strokeWidth={2} />
+            <span>Hỏi Trợ lý AI</span>
+          </button>
         </div>
       </div>
     </header>

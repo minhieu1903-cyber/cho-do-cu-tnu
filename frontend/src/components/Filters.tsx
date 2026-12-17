@@ -44,9 +44,9 @@ export const Filters: React.FC<FiltersProps> = ({
         }))),
   ];
   return (
-    <div className="bg-white rounded-2xl border border-slate-200/80 p-3 sm:p-5 mb-5 sm:mb-7">
+    <div className="bg-white rounded-2xl border border-slate-200/80 p-3 sm:p-5 mb-5 sm:mb-7 lg:mb-0 lg:px-5 lg:py-3.5">
       {/* Category Tabs */}
-      <div className="flex items-center justify-start xl:justify-center gap-1.5 sm:gap-2 overflow-x-auto pb-3 sm:pb-3.5 mb-3 sm:mb-3.5 border-b border-slate-100 scrollbar-thin">
+      <div className="flex items-center justify-start xl:justify-center gap-1.5 sm:gap-2 overflow-x-auto pb-3 sm:pb-3.5 mb-3 sm:mb-3.5 lg:pb-3 lg:mb-3 border-b border-slate-100 scrollbar-thin">
         <div className="flex items-center gap-1.5 text-slate-500 font-medium text-xs sm:text-sm pr-1.5 shrink-0 whitespace-nowrap">
           <Filter className="w-4 h-4 text-slate-400 shrink-0" strokeWidth={1.75} />
           <span>Danh mục</span>

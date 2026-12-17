@@ -594,13 +594,14 @@ export function App() {
           hiddenListingsCount={visibleHiddenListingsCount}
           hasMobileAlertDot={hasMobileAlertDot}
           onOpenMyListings={() => setIsMyListingsOpen(true)}
+          onOpenAiChat={() => setIsAiChatOpen(true)}
         />
 
-      <Banner totalProducts={totalProducts} />
+      <main className="w-full max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 flex-1 pb-24 lg:pt-5 lg:pb-24 lg:space-y-5">
+        <Banner totalProducts={totalProducts} />
 
-      <main className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 flex-1 w-full pb-24">
         {filters.location && (
-          <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-2xl mb-4 sm:mb-6 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm shadow-sm">
+          <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-2xl mb-4 sm:mb-6 lg:mb-0 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm shadow-sm">
             <div className="flex items-center gap-2 font-medium min-w-0">
               <MapPin className="w-4 h-4 text-emerald-600 shrink-0" />
               <span>Đang lọc theo khu vực: <strong>{filters.location}</strong> ({filteredProducts.length} sản phẩm)</span>
@@ -615,7 +616,7 @@ export function App() {
         )}
 
         {isViewingFavorites && (
-          <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-2xl mb-4 sm:mb-6 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm shadow-sm">
+          <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-2xl mb-4 sm:mb-6 lg:mb-0 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm shadow-sm">
             <div className="flex items-center gap-2 font-medium min-w-0">
               <Heart className="w-4 h-4 fill-current text-red-500 shrink-0" />
               <span>Đang xem tin đã lưu yêu thích ({filteredProducts.length} sản phẩm)</span>
@@ -636,7 +637,7 @@ export function App() {
           campuses={campuses}
         />
 
-        <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3 bg-white border border-slate-200 rounded-2xl px-3.5 py-2.5 sm:px-5 sm:py-3 -mt-2 sm:-mt-4 mb-4 sm:mb-6 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3 bg-white border border-slate-200 rounded-2xl px-3.5 py-2.5 sm:px-5 sm:py-3 -mt-2 sm:-mt-4 mb-4 sm:mb-6 lg:mt-0 lg:mb-0 shadow-sm">
           <p className="text-xs sm:text-sm text-slate-600 font-medium">
             Hiển thị <span className="font-bold text-slate-900 tabular-nums">{filteredProducts.length}</span> sản phẩm phù hợp
           </p>

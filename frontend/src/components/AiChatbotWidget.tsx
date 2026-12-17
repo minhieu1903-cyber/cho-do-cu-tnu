@@ -622,7 +622,7 @@ export const AiChatbotWidget: React.FC<AiChatbotWidgetProps> = ({
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
         aria-label={isOpen ? 'Đóng trợ lý AI' : 'Mở trợ lý AI TNU Market'}
-        className={`fixed bottom-5 right-4 sm:bottom-6 sm:right-6 h-12 px-5 sm:h-14 sm:px-6 items-center gap-2 sm:gap-2.5 bg-gradient-to-r from-emerald-600 via-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-[15px] sm:text-base font-semibold rounded-full shadow-xl shadow-emerald-600/30 ring-4 ring-emerald-500/15 hover:scale-105 active:scale-[0.98] transition-all cursor-pointer ${
+        className={`fixed bottom-5 right-4 sm:bottom-6 sm:right-6 h-12 px-5 sm:h-14 sm:px-6 items-center gap-2 sm:gap-2.5 bg-gradient-to-r from-emerald-600 via-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-[15px] sm:text-[15px] font-semibold rounded-full shadow-xl shadow-emerald-600/30 ring-4 ring-emerald-500/15 hover:scale-105 active:scale-[0.98] transition-all cursor-pointer ${
           isOpen ? 'hidden sm:inline-flex z-40' : 'inline-flex z-30'
         }`}
       >

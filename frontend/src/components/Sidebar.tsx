@@ -360,7 +360,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/* Desktop Sticky Sidebar (lg+) */}
       <aside
         aria-label="Thanh điều hướng bên trái"
-        className="hidden lg:flex lg:flex-col w-64 h-screen sticky top-0 bg-white border-r border-slate-200 shrink-0 z-30"
+        className="hidden lg:flex lg:flex-col w-60 h-screen sticky top-0 bg-white border-r border-slate-200 shrink-0 z-30"
       >
         {renderSidebarContent(false)}
       </aside>
