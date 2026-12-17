@@ -11,6 +11,7 @@ import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
 import { User } from '../users/user.entity.js';
 import { StudentVerification, VerificationStatus } from './student-verification.entity.js';
+import { Review } from '../reviews/review.entity.js';
 import { SupabaseService } from '../supabase/supabase.service.js';
 import { AiService } from '../ai/ai.service.js';
 
@@ -21,6 +22,8 @@ export class AuthService implements OnModuleInit {
     private userRepository: Repository<User>,
     @InjectRepository(StudentVerification)
     private verificationRepository: Repository<StudentVerification>,
+    @InjectRepository(Review)
+    private reviewRepository: Repository<Review>,
     private jwtService: JwtService,
     private supabaseService: SupabaseService,
     private aiService: AiService,
@@ -145,8 +148,24 @@ export class AuthService implements OnModuleInit {
     if (!user) {
       throw new UnauthorizedException('Không tìm thấy người dùng');
     }
+    const rawStats = await this.reviewRepository
+      .createQueryBuilder('review')
+      .select('AVG(review.rating)', 'avg')
+      .addSelect('COUNT(review.id)', 'total')
+      .where('review.revieweeId = :userId', { userId })
+      .getRawOne<{ avg: string | null; total: string | null }>();
+
+    const totalReviews = Number(rawStats?.total || 0);
+    const avgRating = totalReviews > 0 ? Number(Number(rawStats?.avg || 0).toFixed(1)) : 0;
+
     const { passwordHash, ...result } = user;
-    return result;
+    return {
+      ...result,
+      sellerRating: {
+        avgRating,
+        totalReviews,
+      },
+    };
   }
 
   async updateProfile(

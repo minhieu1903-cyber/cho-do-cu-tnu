@@ -11,6 +11,7 @@ import { OptionalJwtAuthGuard } from './optional-jwt-auth.guard.js';
 import { AdminGuard } from './admin.guard.js';
 import { User } from '../users/user.entity.js';
 import { StudentVerification } from './student-verification.entity.js';
+import { Review } from '../reviews/review.entity.js';
 import { SupabaseModule } from '../supabase/supabase.module.js';
 import { AiModule } from '../ai/ai.module.js';
 
@@ -28,12 +29,12 @@ import { AiModule } from '../ai/ai.module.js';
         },
       }),
     }),
-    TypeOrmModule.forFeature([User, StudentVerification]),
+    TypeOrmModule.forFeature([User, StudentVerification, Review]),
     SupabaseModule,
     AiModule,
   ],
   controllers: [AuthController],
   providers: [AuthService, JwtStrategy, JwtAuthGuard, OptionalJwtAuthGuard, AdminGuard],
-  exports: [AuthService, JwtStrategy, PassportModule, JwtAuthGuard, OptionalJwtAuthGuard, AdminGuard],
+  exports: [AuthService, JwtModule, JwtStrategy, PassportModule, JwtAuthGuard, OptionalJwtAuthGuard, AdminGuard],
 })
 export class AuthModule {}

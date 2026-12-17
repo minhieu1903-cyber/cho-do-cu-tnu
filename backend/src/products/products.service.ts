@@ -4,11 +4,19 @@ import { Repository, FindOptionsWhere, ILike, In } from 'typeorm';
 import { Product, ProductStatus, VALID_PRODUCT_STATUSES } from './product.entity.js';
 import { Report } from './report.entity.js';
 import { User } from '../users/user.entity.js';
+import { Conversation } from '../chat/conversation.entity.js';
 import { SupabaseService } from '../supabase/supabase.service.js';
 import { AiService } from '../ai/ai.service.js';
+import { ChatService } from '../chat/chat.service.js';
+import { ReviewsService, SellerRatingSummary } from '../reviews/reviews.service.js';
 import { INITIAL_PRODUCTS } from './products.seed.js';
 
-export type ProductWithSellerMeta = Product & { isSellerVerified: boolean };
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export type ProductWithSellerMeta = Product & {
+  isSellerVerified: boolean;
+  sellerRating?: SellerRatingSummary;
+};
 
 @Injectable()
 export class ProductsService implements OnModuleInit {
@@ -19,8 +27,12 @@ export class ProductsService implements OnModuleInit {
     private readonly userRepository: Repository<User>,
     @InjectRepository(Report)
     private readonly reportRepository: Repository<Report>,
+    @InjectRepository(Conversation)
+    private readonly conversationRepository: Repository<Conversation>,
     private readonly supabaseService: SupabaseService,
     private readonly aiService: AiService,
+    private readonly chatService: ChatService,
+    private readonly reviewsService: ReviewsService,
   ) {}
 
   async onModuleInit() {
@@ -167,18 +179,24 @@ export class ProductsService implements OnModuleInit {
     }
 
     let isSellerVerified = false;
+    let sellerRating: SellerRatingSummary = { avgRating: 0, totalReviews: 0 };
     if (product.userId) {
-      const seller = await this.userRepository.findOne({
-        where: { id: product.userId },
-        select: ['id', 'isVerified'],
-      });
+      const [seller, ratingSummary] = await Promise.all([
+        this.userRepository.findOne({
+          where: { id: product.userId },
+          select: ['id', 'isVerified'],
+        }),
+        this.reviewsService.getRatingSummary(product.userId),
+      ]);
       isSellerVerified = seller?.isVerified === true;
+      sellerRating = ratingSummary;
     }
 
     return {
       ...product,
       sellerPhone: user ? product.sellerPhone : this.maskPhone(product.sellerPhone),
       isSellerVerified,
+      sellerRating,
     };
   }
 
@@ -188,6 +206,88 @@ export class ProductsService implements OnModuleInit {
       throw new NotFoundException(`Không tìm thấy sản phẩm với ID: ${productId}`);
     }
     return product;
+  }
+
+  async getPotentialBuyers(productId: string, sellerId: string) {
+    const product = await this.findRawById(productId);
+    if (String(product.userId) !== String(sellerId)) {
+      throw new ForbiddenException('Bạn không có quyền xem danh sách người hỏi mua sản phẩm này');
+    }
+
+    const conversations = await this.conversationRepository
+      .createQueryBuilder('conversation')
+      .leftJoinAndSelect('conversation.buyer', 'buyer')
+      .where('conversation.productId = :productId', { productId })
+      .orderBy(
+        'COALESCE(conversation.lastMessageAt, conversation.updatedAt, conversation.createdAt)',
+        'DESC',
+      )
+      .getMany();
+
+    const seen = new Set<string>();
+    const buyers: Array<{
+      id: string;
+      fullName: string;
+      avatar: string | null;
+      isVerified: boolean;
+      university: string | null;
+      conversationId: string;
+      lastMessageAt: Date | null;
+    }> = [];
+
+    for (const conv of conversations) {
+      if (!conv.buyer || seen.has(conv.buyer.id)) continue;
+      seen.add(conv.buyer.id);
+      buyers.push({
+        id: conv.buyer.id,
+        fullName: conv.buyer.fullName,
+        avatar: conv.buyer.avatarUrl ?? null,
+        isVerified: conv.buyer.isVerified === true,
+        university: conv.buyer.university ?? null,
+        conversationId: conv.id,
+        lastMessageAt: conv.lastMessageAt ?? null,
+      });
+    }
+
+    return buyers;
+  }
+
+  async completeTransaction(
+    productId: string,
+    sellerId: string,
+    buyerId?: string,
+  ): Promise<Product> {
+    await this.ensureUserNotBanned(sellerId);
+    const product = await this.findRawById(productId);
+    if (String(product.userId) !== String(sellerId)) {
+      throw new ForbiddenException('Bạn không có quyền chốt giao dịch sản phẩm này');
+    }
+
+    let resolvedBuyerId: string | null = null;
+    if (typeof buyerId === 'string' && buyerId.trim().length > 0) {
+      const trimmedBuyerId = buyerId.trim();
+      if (!UUID_REGEX.test(trimmedBuyerId)) {
+        throw new BadRequestException('Mã người mua không hợp lệ');
+      }
+      if (String(trimmedBuyerId) === String(sellerId)) {
+        throw new BadRequestException('Không thể chọn chính mình làm người mua');
+      }
+      const buyer = await this.userRepository.findOne({
+        where: { id: trimmedBuyerId },
+        select: ['id'],
+      });
+      if (!buyer) {
+        throw new NotFoundException('Không tìm thấy tài khoản người mua');
+      }
+      resolvedBuyerId = buyer.id;
+    }
+
+    product.status = 'Đã bán';
+    product.buyerId = resolvedBuyerId;
+    const saved = await this.productRepository.save(product);
+
+    await this.chatService.notifyProductConversationsUpdated(saved.id);
+    return saved;
   }
 
   async updateStatus(

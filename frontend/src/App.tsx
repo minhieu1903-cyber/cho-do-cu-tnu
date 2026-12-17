@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import type { CampusItem, CategoryItem, Product, FilterState } from './types';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { io, type Socket } from 'socket.io-client';
+import type { CampusItem, CategoryItem, Product, FilterState, ChatConversation } from './types';
 import {
   DEFAULT_META_CAMPUSES,
   DEFAULT_META_CATEGORIES,
@@ -17,8 +18,17 @@ import { VerifyStudentModal } from './components/VerifyStudentModal';
 import { MyListingsModal } from './components/MyListingsModal';
 import { ProfileModal } from './components/ProfileModal';
 import { AdminModerationModal } from './components/AdminModerationModal';
+import { ChatModal } from './components/ChatModal';
 import { Loader2, RefreshCw, AlertCircle, ShoppingBag, Heart, MapPin, ShieldCheck, X } from 'lucide-react';
 import { API_URL } from './config';
+
+function sortConversations(list: ChatConversation[]): ChatConversation[] {
+  return [...list].sort((a, b) => {
+    const timeA = new Date(a.lastMessageAt || a.updatedAt || a.createdAt).getTime();
+    const timeB = new Date(b.lastMessageAt || b.updatedAt || b.createdAt).getTime();
+    return timeB - timeA;
+  });
+}
 
 export function App() {
   const [products, setProducts] = useState<Product[]>([]);
@@ -62,13 +72,130 @@ export function App() {
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [isDetailOpen, setIsDetailOpen] = useState<boolean>(false);
 
-  const [modalType, setModalType] = useState<'login' | 'chat' | 'favorites' | null>(null);
+  const [modalType, setModalType] = useState<'login' | 'favorites' | null>(null);
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState<boolean>(false);
 
   const [isAuthModalOpen, setIsAuthModalOpen] = useState<boolean>(false);
   const [authModalTab, setAuthModalTab] = useState<'login' | 'register'>('login');
   const [isVerifyModalOpen, setIsVerifyModalOpen] = useState<boolean>(false);
+
+  // Realtime 1-1 Chat state
+  const [isChatOpen, setIsChatOpen] = useState<boolean>(false);
+  const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
+  const [conversations, setConversations] = useState<ChatConversation[]>([]);
+  const [loadingConversations, setLoadingConversations] = useState<boolean>(false);
+  const [chatSocket, setChatSocket] = useState<Socket | null>(null);
+
+  const socketRef = useRef<Socket | null>(null);
+  const isChatOpenRef = useRef<boolean>(false);
+  const activeConversationIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    isChatOpenRef.current = isChatOpen;
+  }, [isChatOpen]);
+
+  useEffect(() => {
+    activeConversationIdRef.current = activeConversationId;
+  }, [activeConversationId]);
+
+  const upsertConversation = useCallback((incoming: ChatConversation) => {
+    setConversations((prev) => {
+      const normalized =
+        isChatOpenRef.current && activeConversationIdRef.current === incoming.id
+          ? { ...incoming, unreadCount: 0 }
+          : incoming;
+      const exists = prev.some((c) => c.id === normalized.id);
+      const next = exists
+        ? prev.map((c) => (c.id === normalized.id ? normalized : c))
+        : [normalized, ...prev];
+      return sortConversations(next);
+    });
+  }, []);
+
+  const markConversationReadLocal = useCallback((conversationId: string) => {
+    setConversations((prev) =>
+      prev.map((c) => (c.id === conversationId ? { ...c, unreadCount: 0 } : c)),
+    );
+  }, []);
+
+  const fetchConversations = useCallback(async () => {
+    const token = localStorage.getItem('tnu_access_token');
+    if (!token || !user?.id) return;
+    setLoadingConversations(true);
+    try {
+      const res = await fetch(`${API_URL}/api/chat/conversations`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) return;
+      const data: ChatConversation[] = await res.json();
+      if (Array.isArray(data)) {
+        setConversations(
+          sortConversations(
+            data.map((c) =>
+              isChatOpenRef.current && activeConversationIdRef.current === c.id
+                ? { ...c, unreadCount: 0 }
+                : c,
+            ),
+          ),
+        );
+      }
+    } catch {
+      // Bỏ qua lỗi mạng tạm thời
+    } finally {
+      setLoadingConversations(false);
+    }
+  }, [user?.id]);
+
+  // Connect / disconnect Socket.IO cleanly on user login / logout
+  useEffect(() => {
+    const token = localStorage.getItem('tnu_access_token');
+    if (!user?.id || !token) {
+      if (socketRef.current) {
+        socketRef.current.removeAllListeners();
+        socketRef.current.disconnect();
+        socketRef.current = null;
+      }
+      setChatSocket(null);
+      setConversations([]);
+      setActiveConversationId(null);
+      setIsChatOpen(false);
+      return;
+    }
+
+    fetchConversations();
+
+    const socket = io(API_URL, {
+      auth: { token },
+      transports: ['websocket', 'polling'],
+    });
+    socketRef.current = socket;
+    setChatSocket(socket);
+
+    const handleConversationUpdated = (updated: ChatConversation) => {
+      if (!updated?.id) return;
+      upsertConversation(updated);
+    };
+
+    const handleMessagesRead = (payload: { conversationId: string; readerId: string }) => {
+      if (payload?.conversationId && String(payload.readerId) === String(user.id)) {
+        markConversationReadLocal(payload.conversationId);
+      }
+    };
+
+    socket.on('conversation_updated', handleConversationUpdated);
+    socket.on('messages_read', handleMessagesRead);
+
+    return () => {
+      socket.off('conversation_updated', handleConversationUpdated);
+      socket.off('messages_read', handleMessagesRead);
+      socket.disconnect();
+      if (socketRef.current === socket) {
+        socketRef.current = null;
+      }
+      setChatSocket((prev) => (prev === socket ? null : prev));
+    };
+  }, [user?.id, fetchConversations, upsertConversation, markConversationReadLocal]);
 
   // Check auth on load if token exists
   useEffect(() => {
@@ -271,7 +398,7 @@ export function App() {
     });
   };
 
-  const openModal = (type: 'login' | 'chat' | 'favorites') => {
+  const openModal = (type: 'login' | 'favorites') => {
     if (type === 'login') {
       setAuthModalTab('login');
       setIsAuthModalOpen(true);
@@ -281,8 +408,38 @@ export function App() {
     }
   };
 
+  const handleOpenChatModal = () => {
+    if (!user) {
+      setAuthModalTab('login');
+      setIsAuthModalOpen(true);
+      return;
+    }
+    setIsChatOpen(true);
+  };
+
+  const handleStartChat = (conversation: ChatConversation) => {
+    upsertConversation(conversation);
+    setActiveConversationId(conversation.id);
+    setIsDetailOpen(false);
+    setIsChatOpen(true);
+  };
+
+  const totalUnreadMessages = conversations.reduce(
+    (sum, conv) => sum + (Number(conv.unreadCount) || 0),
+    0,
+  );
+
   const handleLogout = () => {
     localStorage.removeItem('tnu_access_token');
+    if (socketRef.current) {
+      socketRef.current.removeAllListeners();
+      socketRef.current.disconnect();
+      socketRef.current = null;
+    }
+    setChatSocket(null);
+    setIsChatOpen(false);
+    setActiveConversationId(null);
+    setConversations([]);
     setUser(null);
     setIsMyListingsOpen(false);
     setIsAdminModalOpen(false);
@@ -319,9 +476,11 @@ export function App() {
         searchTerm={filters.search}
         onSearchChange={(val) => handleFilterChange({ search: val })}
         favoritesCount={favorites.length}
+        unreadMessagesCount={user ? totalUnreadMessages : 0}
         onOpenAiModal={() => setIsCreateModalOpen(true)}
         onOpenLoginModal={() => openModal('login')}
         onOpenFavoritesModal={() => setIsViewingFavorites((prev) => !prev)}
+        onOpenChatModal={handleOpenChatModal}
         user={user}
         onLogout={handleLogout}
         onOpenVerifyModal={() => setIsVerifyModalOpen(true)}
@@ -509,8 +668,26 @@ export function App() {
         onClose={() => setIsDetailOpen(false)}
         isFavorite={selectedProduct ? favorites.includes(selectedProduct.id) : false}
         onToggleFavorite={handleToggleFavorite}
-        onOpenChatModal={() => openModal('chat')}
+        onStartChat={handleStartChat}
+        onRequireLogin={() => openModal('login')}
+        onProductUpdated={fetchProducts}
         user={user}
+      />
+
+      {/* Realtime 1-1 Chat Modal */}
+      <ChatModal
+        isOpen={isChatOpen}
+        onClose={() => setIsChatOpen(false)}
+        user={user}
+        socket={chatSocket}
+        conversations={conversations}
+        loadingConversations={loadingConversations}
+        activeConversationId={activeConversationId}
+        onSelectConversation={setActiveConversationId}
+        onRefreshConversations={fetchConversations}
+        onUpdateConversation={upsertConversation}
+        onMarkConversationRead={markConversationReadLocal}
+        onProductUpdated={fetchProducts}
       />
 
       {/* My Listings Modal */}

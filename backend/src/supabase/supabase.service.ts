@@ -181,4 +181,16 @@ export class SupabaseService {
       file.mimetype || 'image/jpeg',
     );
   }
+
+  async uploadChatImage(file: Express.Multer.File): Promise<string> {
+    const fileExt = file.originalname ? file.originalname.split('.').pop() : 'jpg';
+    const fileName = `${Date.now()}-${Math.random().toString(36).substring(2, 15)}.${fileExt}`;
+    const filePath = `chat/${fileName}`;
+    return await this.uploadFile(
+      this.defaultProductBucket,
+      filePath,
+      file.buffer,
+      file.mimetype || 'image/jpeg',
+    );
+  }
 }

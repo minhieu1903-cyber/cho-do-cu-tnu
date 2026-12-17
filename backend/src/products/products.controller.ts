@@ -97,6 +97,25 @@ export class ProductsController {
     return await this.productsService.submitAppeal(id, userId, body.reason);
   }
 
+  @Get(':id/buyers')
+  @UseGuards(JwtAuthGuard)
+  async getPotentialBuyers(@Param('id') id: string, @Req() req: any) {
+    return await this.productsService.getPotentialBuyers(id, req.user.id);
+  }
+
+  @Patch(':id/complete')
+  @UseGuards(JwtAuthGuard)
+  async completeTransaction(
+    @Param('id') id: string,
+    @Body() body: { buyerId?: string },
+    @Req() req: any,
+  ): Promise<Product> {
+    if (req.user?.isBanned) {
+      throw new ForbiddenException('Tài khoản của bạn đã bị khóa quyền thao tác tin đăng');
+    }
+    return await this.productsService.completeTransaction(id, req.user.id, body?.buyerId);
+  }
+
   @Patch(':id/status')
   @UseGuards(JwtAuthGuard)
   async updateStatus(

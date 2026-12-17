@@ -12,7 +12,10 @@ import {
   Building,
   MapPin,
   ShoppingBag,
+  Star,
+  Award,
 } from 'lucide-react';
+import type { UserReviewsResponse } from '../types';
 import { API_URL } from '../config';
 import { TNU_CAMPUSES, TNU_AREAS } from '../constants/tnu';
 
@@ -81,6 +84,9 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
+  const [reviewsData, setReviewsData] = useState<UserReviewsResponse | null>(null);
+  const [loadingReviews, setLoadingReviews] = useState(false);
+
   useEffect(() => {
     if (user && isOpen) {
       setFullName(user.fullName || '');
@@ -111,6 +117,33 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
       if (previewUrl) URL.revokeObjectURL(previewUrl);
     };
   }, [previewUrl]);
+
+  // Fetch user's reputation & received reviews
+  useEffect(() => {
+    if (!isOpen || !user?.id) {
+      setReviewsData(null);
+      return;
+    }
+    let cancelled = false;
+    setLoadingReviews(true);
+    fetch(`${API_URL}/api/reviews/user/${user.id}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: UserReviewsResponse | null) => {
+        if (!cancelled) {
+          setReviewsData(data);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setReviewsData(null);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingReviews(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, user?.id]);
 
   if (!isOpen || !user) return null;
 
@@ -386,6 +419,91 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
             </div>
           </div>
         </form>
+
+        {/* Reputation & Received Reviews */}
+        <div className="mt-6 pt-6 border-t border-slate-200 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <div className="w-8 h-8 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center">
+                <Award className="w-4 h-4" />
+              </div>
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">
+                  Uy tín &amp; Đánh giá nhận được
+                </h3>
+                <p className="text-[11px] text-slate-500">
+                  Tổng hợp từ các giao dịch đã hoàn tất trên Chợ Đồ Cũ TNU
+                </p>
+              </div>
+            </div>
+
+            {reviewsData && (
+              <div className="inline-flex items-center gap-1.5 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-xl self-start sm:self-auto">
+                <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
+                <span className="text-sm font-extrabold text-amber-900">
+                  {reviewsData.totalReviews > 0 ? reviewsData.avgRating.toFixed(1) : '0.0'}
+                </span>
+                <span className="text-xs text-amber-700 font-medium">
+                  ({reviewsData.totalReviews} lượt đánh giá)
+                </span>
+              </div>
+            )}
+          </div>
+
+          {loadingReviews ? (
+            <div className="flex items-center justify-center py-6 gap-2 text-xs text-slate-500">
+              <Loader2 className="w-4 h-4 animate-spin text-emerald-600" />
+              <span>Đang tải danh sách đánh giá...</span>
+            </div>
+          ) : !reviewsData || reviewsData.reviews.length === 0 ? (
+            <div className="bg-slate-50 border border-slate-200 rounded-2xl p-5 text-center text-xs text-slate-500 italic">
+              Bạn chưa nhận được đánh giá nào. Hãy chốt giao dịch với người mua trong khung chat hoặc mục Tin của tôi để tích lũy uy tín!
+            </div>
+          ) : (
+            <div className="space-y-2.5 max-h-60 overflow-y-auto pr-1">
+              {reviewsData.reviews.map((rev) => (
+                <div
+                  key={rev.id}
+                  className="bg-slate-50 border border-slate-200/80 rounded-2xl p-3.5 space-y-1.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="text-xs font-bold text-slate-900 truncate">
+                        {rev.reviewer?.fullName || 'Sinh viên TNU'}
+                      </span>
+                      {rev.reviewer?.isVerified && (
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                      )}
+                    </div>
+                    <div className="flex items-center gap-0.5 shrink-0">
+                      {[1, 2, 3, 4, 5].map((s) => (
+                        <Star
+                          key={s}
+                          className={`w-3.5 h-3.5 ${
+                            s <= rev.rating
+                              ? 'fill-amber-400 text-amber-400'
+                              : 'text-slate-300'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                  {(rev.productTitle || rev.product?.title) && (
+                    <p className="text-[11px] font-semibold text-emerald-700 truncate">
+                      Sản phẩm: {rev.productTitle || rev.product?.title}
+                    </p>
+                  )}
+                  {rev.comment && (
+                    <p className="text-xs text-slate-700 leading-relaxed">{rev.comment}</p>
+                  )}
+                  <p className="text-[10px] text-slate-400">
+                    {new Date(rev.createdAt).toLocaleDateString('vi-VN')}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

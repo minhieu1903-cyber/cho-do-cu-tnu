@@ -1,5 +1,10 @@
 export type ProductStatus = 'Đang bán' | 'Đã giữ chỗ' | 'Đã bán';
 
+export interface SellerRatingSummary {
+  avgRating: number;
+  totalReviews: number;
+}
+
 export interface Product {
   id: string;
   title: string;
@@ -11,6 +16,7 @@ export interface Product {
   sellerName: string;
   sellerPhone?: string;
   isSellerVerified?: boolean;
+  sellerRating?: SellerRatingSummary;
   description: string;
   images: string[];
   status: ProductStatus;
@@ -107,4 +113,79 @@ export interface AdminStatsResponse {
   productsByCategory: { category: string; count: number }[];
   productsByCampus: { campus: string; count: number }[];
   newProductsLast7Days: { date: string; label: string; count: number }[];
+}
+
+export interface ChatUserSummary {
+  id: string;
+  fullName: string;
+  avatar: string | null;
+  isVerified: boolean;
+}
+
+export interface ChatProductSummary {
+  id: string;
+  title: string;
+  price: number;
+  images: string[];
+  status: ProductStatus;
+  buyerId: string | null;
+}
+
+export interface ChatMessage {
+  id: string;
+  conversationId: string;
+  senderId: string;
+  content: string;
+  imageUrl: string | null;
+  isRead: boolean;
+  createdAt: string;
+}
+
+export interface ChatConversation {
+  id: string;
+  productId: string | null;
+  buyerId: string;
+  sellerId: string;
+  lastMessageText: string | null;
+  lastMessageAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  product: ChatProductSummary | null;
+  otherUser: ChatUserSummary | null;
+  lastMessage: ChatMessage | null;
+  unreadCount: number;
+}
+
+export interface PotentialBuyer {
+  id: string;
+  fullName: string;
+  avatar: string | null;
+  isVerified: boolean;
+  university: string | null;
+  conversationId: string;
+  lastMessageAt: string | null;
+}
+
+export interface ReviewItem {
+  id: string;
+  productId: string;
+  reviewerId: string;
+  revieweeId: string;
+  rating: number;
+  comment: string | null;
+  createdAt: string;
+  productTitle: string | null;
+  product: { id: string; title: string } | null;
+  reviewer: ChatUserSummary | null;
+}
+
+export interface UserReviewsResponse {
+  avgRating: number;
+  totalReviews: number;
+  reviews: ReviewItem[];
+}
+
+export interface ProductReviewStatusResponse {
+  canReview: boolean;
+  existingReview: ReviewItem | null;
 }

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import type { CampusItem, CategoryItem, Product, ProductStatus } from '../types';
-import { X, Trash2, ShoppingBag, MapPin, Loader2, AlertCircle, Edit3, Save } from 'lucide-react';
+import type { CampusItem, CategoryItem, Product, ProductStatus, PotentialBuyer } from '../types';
+import { X, Trash2, ShoppingBag, MapPin, Loader2, AlertCircle, Edit3, Save, CheckCircle2, Handshake, UserX } from 'lucide-react';
 import { API_URL } from '../config.js';
 import {
   DEFAULT_META_CAMPUSES,
@@ -55,6 +55,14 @@ export const MyListingsModal: React.FC<MyListingsModalProps> = ({
   const [editError, setEditError] = useState<string | null>(null);
   const [isUpdating, setIsUpdating] = useState(false);
 
+  // Buyer picker state when marking as "Đã bán"
+  const [completingProduct, setCompletingProduct] = useState<Product | null>(null);
+  const [potentialBuyers, setPotentialBuyers] = useState<PotentialBuyer[]>([]);
+  const [loadingBuyers, setLoadingBuyers] = useState(false);
+  const [buyersError, setBuyersError] = useState<string | null>(null);
+  const [selectedBuyerId, setSelectedBuyerId] = useState<string>('');
+  const [confirmingComplete, setConfirmingComplete] = useState(false);
+
   const fetchMyListings = async () => {
     setLoading(true);
     setError(null);
@@ -79,6 +87,10 @@ export const MyListingsModal: React.FC<MyListingsModalProps> = ({
     if (isOpen) {
       setEditingProductId(null);
       setEditError(null);
+      setCompletingProduct(null);
+      setPotentialBuyers([]);
+      setSelectedBuyerId('');
+      setBuyersError(null);
       fetchMyListings();
     }
   }, [isOpen]);
@@ -162,8 +174,68 @@ export const MyListingsModal: React.FC<MyListingsModalProps> = ({
     }
   };
 
+  const openBuyerPicker = async (product: Product) => {
+    setCompletingProduct(product);
+    setPotentialBuyers([]);
+    setSelectedBuyerId('');
+    setBuyersError(null);
+    setLoadingBuyers(true);
+    const token = localStorage.getItem('tnu_access_token');
+    try {
+      const res = await fetch(`${API_URL}/api/products/${product.id}/buyers`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData?.message || 'Không thể tải danh sách người đã nhắn tin hỏi mua');
+      }
+      const data: PotentialBuyer[] = await res.json();
+      setPotentialBuyers(Array.isArray(data) ? data : []);
+    } catch (err: any) {
+      setBuyersError(err?.message || 'Lỗi kết nối khi tải danh sách người mua');
+    } finally {
+      setLoadingBuyers(false);
+    }
+  };
+
+  const handleConfirmComplete = async () => {
+    if (!completingProduct || confirmingComplete) return;
+    setConfirmingComplete(true);
+    setBuyersError(null);
+    const token = localStorage.getItem('tnu_access_token');
+    try {
+      const res = await fetch(`${API_URL}/api/products/${completingProduct.id}/complete`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(selectedBuyerId ? { buyerId: selectedBuyerId } : {}),
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData?.message || 'Không thể xác nhận chốt bán');
+      }
+      const updated = await res.json();
+      setListings((prev) => prev.map((p) => (p.id === completingProduct.id ? updated : p)));
+      setCompletingProduct(null);
+      onProductChange();
+      if (onRefreshProducts) {
+        onRefreshProducts();
+      }
+    } catch (err: any) {
+      setBuyersError(err?.message || 'Lỗi khi chốt giao dịch');
+    } finally {
+      setConfirmingComplete(false);
+    }
+  };
+
   const handleChangeStatus = async (product: Product, newStatus: ProductStatus) => {
     if (product.status === newStatus) return;
+    if (newStatus === 'Đã bán') {
+      openBuyerPicker(product);
+      return;
+    }
     setActionId(product.id);
     const token = localStorage.getItem('tnu_access_token');
     try {
@@ -645,6 +717,161 @@ export const MyListingsModal: React.FC<MyListingsModalProps> = ({
           )}
         </div>
       </div>
+
+      {/* Buyer Selection Modal when marking as "Đã bán" */}
+      {completingProduct && (
+        <div className="fixed inset-0 z-[60] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full overflow-hidden shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 bg-emerald-50/50">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
+                  <Handshake className="w-5 h-5" />
+                </div>
+                <div>
+                  <h4 className="font-bold text-slate-900 text-sm">Xác nhận người mua</h4>
+                  <p className="text-[11px] text-slate-500 line-clamp-1">
+                    {completingProduct.title}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={confirmingComplete}
+                onClick={() => setCompletingProduct(null)}
+                className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-full"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-3 max-h-[60vh] overflow-y-auto">
+              <p className="text-xs text-slate-600 leading-relaxed">
+                Chọn sinh viên đã nhắn tin hỏi mua để họ có thể gửi đánh giá uy tín (1–5 sao) cho bạn sau giao dịch:
+              </p>
+
+              {loadingBuyers && (
+                <div className="flex items-center justify-center py-6 gap-2 text-xs text-slate-500">
+                  <Loader2 className="w-4 h-4 animate-spin text-emerald-600" />
+                  <span>Đang tải danh sách người đã nhắn tin...</span>
+                </div>
+              )}
+
+              {buyersError && (
+                <div className="p-2.5 bg-red-50 border border-red-200 text-red-700 rounded-xl text-xs flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{buyersError}</span>
+                </div>
+              )}
+
+              {!loadingBuyers && (
+                <div className="space-y-2">
+                  {potentialBuyers.map((buyer) => {
+                    const checked = selectedBuyerId === buyer.id;
+                    return (
+                      <label
+                        key={buyer.id}
+                        className={`flex items-center gap-3 p-3 rounded-2xl border cursor-pointer transition-all ${
+                          checked
+                            ? 'bg-emerald-50 border-emerald-500 ring-2 ring-emerald-500/20'
+                            : 'bg-white border-slate-200 hover:border-emerald-300'
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="selectedBuyer"
+                          value={buyer.id}
+                          checked={checked}
+                          onChange={() => setSelectedBuyerId(buyer.id)}
+                          className="accent-emerald-600 w-4 h-4 shrink-0"
+                        />
+                        {buyer.avatar ? (
+                          <img
+                            src={buyer.avatar}
+                            alt={buyer.fullName}
+                            className="w-9 h-9 rounded-full object-cover border border-slate-200 shrink-0"
+                          />
+                        ) : (
+                          <div className="w-9 h-9 rounded-full bg-emerald-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
+                            {buyer.fullName.charAt(0).toUpperCase()}
+                          </div>
+                        )}
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-1">
+                            <span className="font-bold text-xs text-slate-900 truncate">
+                              {buyer.fullName}
+                            </span>
+                            {buyer.isVerified && (
+                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                            )}
+                          </div>
+                          <p className="text-[11px] text-slate-500 truncate">
+                            {buyer.university || 'Sinh viên TNU'}
+                          </p>
+                        </div>
+                      </label>
+                    );
+                  })}
+
+                  {potentialBuyers.length === 0 && !buyersError && (
+                    <p className="text-xs text-slate-500 italic bg-slate-50 border border-slate-200 rounded-xl p-3 text-center">
+                      Chưa có ai nhắn tin hỏi mua sản phẩm này trên hệ thống.
+                    </p>
+                  )}
+
+                  {/* Option: Sold outside system */}
+                  <label
+                    className={`flex items-center gap-3 p-3 rounded-2xl border cursor-pointer transition-all ${
+                      selectedBuyerId === ''
+                        ? 'bg-slate-100 border-slate-500 ring-2 ring-slate-400/20'
+                        : 'bg-white border-slate-200 hover:border-slate-300'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="selectedBuyer"
+                      value=""
+                      checked={selectedBuyerId === ''}
+                      onChange={() => setSelectedBuyerId('')}
+                      className="accent-slate-700 w-4 h-4 shrink-0"
+                    />
+                    <div className="w-9 h-9 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center shrink-0">
+                      <UserX className="w-4 h-4" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <span className="font-bold text-xs text-slate-800 block">
+                        Bán ngoài hệ thống / Không chọn
+                      </span>
+                      <span className="text-[11px] text-slate-500">
+                        Chuyển tin sang Đã bán mà không gắn người mua
+                      </span>
+                    </div>
+                  </label>
+                </div>
+              )}
+            </div>
+
+            <div className="px-5 py-3.5 border-t border-slate-100 bg-slate-50/70 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={confirmingComplete}
+                onClick={() => setCompletingProduct(null)}
+                className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 bg-white border border-slate-200 hover:bg-slate-100 transition-colors"
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                disabled={confirmingComplete || loadingBuyers}
+                onClick={handleConfirmComplete}
+                className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 transition-colors flex items-center gap-1.5 shadow-xs"
+              >
+                {confirmingComplete && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                <span>Xác nhận Đã bán</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

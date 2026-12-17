@@ -1,13 +1,15 @@
 import React from 'react';
-import { Sparkles, Heart, User, Search, ShoppingBag, CheckCircle2, ShieldAlert, LogOut } from 'lucide-react';
+import { Sparkles, Heart, User, Search, ShoppingBag, CheckCircle2, ShieldAlert, LogOut, MessageCircle } from 'lucide-react';
 
 interface NavbarProps {
   searchTerm: string;
   onSearchChange: (val: string) => void;
   favoritesCount: number;
+  unreadMessagesCount?: number;
   onOpenAiModal: () => void;
   onOpenLoginModal: () => void;
   onOpenFavoritesModal: () => void;
+  onOpenChatModal?: () => void;
   user: any | null;
   onLogout: () => void;
   onOpenVerifyModal: () => void;
@@ -21,9 +23,11 @@ export const Navbar: React.FC<NavbarProps> = ({
   searchTerm,
   onSearchChange,
   favoritesCount,
+  unreadMessagesCount = 0,
   onOpenAiModal,
   onOpenLoginModal,
   onOpenFavoritesModal,
+  onOpenChatModal,
   user,
   onLogout,
   onOpenVerifyModal,
@@ -82,6 +86,20 @@ export const Navbar: React.FC<NavbarProps> = ({
           >
             <Sparkles className="w-4 h-4 text-emerald-200 animate-pulse" />
             <span className="hidden sm:inline">Đăng tin AI</span>
+          </button>
+
+          <button
+            onClick={onOpenChatModal}
+            className="relative flex items-center gap-1.5 px-2.5 sm:px-3 py-2.5 rounded-xl text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 transition-colors"
+            title="Tin nhắn trao đổi"
+          >
+            <MessageCircle className="w-5 h-5" />
+            <span className="hidden lg:inline text-sm font-medium">Tin nhắn</span>
+            {unreadMessagesCount > 0 && (
+              <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[11px] min-w-[20px] h-5 px-1 rounded-full flex items-center justify-center font-bold shadow-sm">
+                {unreadMessagesCount > 99 ? '99+' : unreadMessagesCount}
+              </span>
+            )}
           </button>
 
           <button
