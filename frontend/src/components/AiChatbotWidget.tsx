@@ -371,12 +371,12 @@ export const AiChatbotWidget: React.FC<AiChatbotWidgetProps> = ({
   };
 
   return (
-    <div className="fixed bottom-3 right-3 sm:bottom-6 sm:right-6 z-30 flex flex-col items-end gap-2.5 sm:gap-3 pointer-events-none">
+    <>
       {/* Chat Window */}
       {isOpen && (
         <section
           aria-label="Chatbot AI TNU Market"
-          className="pointer-events-auto w-[calc(100vw-1.5rem)] sm:w-[390px] h-[72dvh] sm:h-[560px] max-h-[calc(100dvh-6rem)] bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden"
+          className="fixed inset-x-3 bottom-4 h-[78dvh] max-h-[calc(100dvh-2rem)] sm:inset-auto sm:right-5 sm:bottom-[80px] sm:w-[400px] sm:h-[580px] sm:max-h-[calc(100dvh-6.5rem)] z-40 bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden"
         >
           {/* Header */}
           <div className="bg-white border-b border-slate-200/80 text-slate-900 px-4 py-3 flex items-center justify-between gap-2 shrink-0">
@@ -608,20 +608,22 @@ export const AiChatbotWidget: React.FC<AiChatbotWidgetProps> = ({
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
         aria-label={isOpen ? 'Đóng trợ lý AI' : 'Mở trợ lý AI TNU Market'}
-        className="pointer-events-auto inline-flex items-center gap-1.5 sm:gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-3 py-2.5 sm:px-4 sm:py-3 rounded-full shadow-lg shadow-slate-900/15 transition-all hover:shadow-xl active:scale-[0.98]"
+        className={`fixed bottom-5 right-5 min-h-[48px] px-5 py-3 items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm sm:text-[15px] font-semibold rounded-full shadow-lg shadow-emerald-600/30 hover:shadow-xl hover:shadow-emerald-600/35 transition-all active:scale-[0.98] ${
+          isOpen ? 'hidden sm:inline-flex z-40' : 'inline-flex z-30'
+        }`}
       >
         {isOpen ? (
           <>
-            <X className="w-4 h-4" strokeWidth={1.75} />
-            <span className="text-xs hidden sm:inline">Đóng chat AI</span>
+            <X className="w-5 h-5 shrink-0" strokeWidth={2} />
+            <span>Đóng chat AI</span>
           </>
         ) : (
           <>
-            <MessageCircle className="w-4 h-4" strokeWidth={1.75} />
-            <span className="text-[11px] sm:text-xs">Trợ lý AI</span>
+            <MessageCircle className="w-5 h-5 shrink-0" strokeWidth={2} />
+            <span>Trợ lý AI</span>
           </>
         )}
       </button>
-    </div>
+    </>
   );
 };

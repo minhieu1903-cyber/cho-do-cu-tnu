@@ -6,6 +6,8 @@ import {
   DEFAULT_META_CATEGORIES,
 } from './constants/tnu';
 import { Navbar } from './components/Navbar';
+import { Sidebar, type SidebarActiveItem } from './components/Sidebar';
+import { ConfirmLogoutModal } from './components/ConfirmLogoutModal';
 import { Banner } from './components/Banner';
 import { Filters } from './components/Filters';
 import { ProductCard } from './components/ProductCard';
@@ -70,6 +72,9 @@ export function App() {
   const [isHiddenBannerDismissed, setIsHiddenBannerDismissed] = useState<boolean>(false);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [isAdminModalOpen, setIsAdminModalOpen] = useState(false);
+  const [isLogoutConfirmOpen, setIsLogoutConfirmOpen] = useState(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
 
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [isDetailOpen, setIsDetailOpen] = useState<boolean>(false);
@@ -517,7 +522,24 @@ export function App() {
     setIsVerifyModalOpen(false);
     setIsCreateModalOpen(false);
     setIsViewingFavorites(false);
+    setIsLogoutConfirmOpen(false);
+    setIsMobileSidebarOpen(false);
   };
+
+  const handleSelectExplore = () => {
+    setIsViewingFavorites(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const activeSidebarItem: SidebarActiveItem = isAdminModalOpen
+    ? 'admin'
+    : isMyListingsOpen
+      ? 'my-listings'
+      : isChatOpen
+        ? 'messages'
+        : isViewingFavorites
+          ? 'favorites'
+          : 'explore';
 
   // Client-side filtering for verifiedOnly, favorites, hideSold, location and sorting
   let filteredProducts = products.filter((p) => {
@@ -541,24 +563,35 @@ export function App() {
   });
 
   return (
-    <div className="min-h-screen bg-slate-50/80 flex flex-col font-sans text-slate-900 antialiased overflow-x-clip">
-      <Navbar
-        searchTerm={filters.search}
-        onSearchChange={(val) => handleFilterChange({ search: val })}
+    <div className="min-h-screen bg-slate-50/80 flex font-sans text-slate-900 antialiased">
+      <Sidebar
+        user={user}
+        activeItem={activeSidebarItem}
         favoritesCount={favorites.length}
         unreadMessagesCount={user ? totalUnreadMessages : 0}
         hiddenListingsCount={user ? hiddenListingsCount : 0}
-        onOpenAiModal={() => setIsCreateModalOpen(true)}
-        onOpenLoginModal={() => openModal('login')}
-        onOpenFavoritesModal={() => setIsViewingFavorites((prev) => !prev)}
+        isCollapsed={isSidebarCollapsed}
+        onToggleCollapse={() => setIsSidebarCollapsed((prev) => !prev)}
+        isMobileOpen={isMobileSidebarOpen}
+        onCloseMobile={() => setIsMobileSidebarOpen(false)}
+        onSelectExplore={handleSelectExplore}
+        onOpenCreateModal={() => setIsCreateModalOpen(true)}
         onOpenChatModal={handleOpenChatModal}
-        user={user}
-        onLogout={handleLogout}
+        onSelectFavorites={() => setIsViewingFavorites(true)}
         onOpenMyListingsModal={() => setIsMyListingsOpen(true)}
-        onOpenProfile={() => setIsProfileModalOpen(true)}
-        isViewingFavorites={isViewingFavorites}
-        onOpenAdmin={() => setIsAdminModalOpen(true)}
+        onOpenAdminModal={() => setIsAdminModalOpen(true)}
+        onOpenProfileModal={() => setIsProfileModalOpen(true)}
+        onOpenLoginModal={() => openModal('login')}
+        onRequestLogout={() => setIsLogoutConfirmOpen(true)}
       />
+
+      <div className="flex-1 min-w-0 flex flex-col">
+        <Navbar
+          searchTerm={filters.search}
+          onSearchChange={(val) => handleFilterChange({ search: val })}
+          onOpenMobileMenu={() => setIsMobileSidebarOpen(true)}
+          onSelectHome={handleSelectExplore}
+        />
 
       {user && user.role !== 'admin' && hiddenListingsCount > 0 && !isHiddenBannerDismissed && (
         <div
@@ -596,7 +629,7 @@ export function App() {
 
       <Banner totalProducts={totalProducts} />
 
-      <main className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 flex-1 w-full pb-16">
+      <main className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 flex-1 w-full pb-20">
         {filters.location && (
           <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-2xl mb-4 sm:mb-6 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm shadow-sm">
             <div className="flex items-center gap-2 font-medium min-w-0">
@@ -730,7 +763,7 @@ export function App() {
 
         {/* Product Grid */}
         {!loading && !error && filteredProducts.length > 0 && (
-          <div className="grid grid-cols-2 gap-2.5 sm:gap-5 md:grid-cols-3 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-5 md:grid-cols-3 xl:grid-cols-4">
             {filteredProducts.map((product) => (
               <ProductCard
                 key={product.id}
@@ -758,6 +791,14 @@ export function App() {
           <p className="text-slate-400">© 2026 TNU Secondhand. Phát triển cho Đồ án tốt nghiệp / Demo sản phẩm.</p>
         </div>
       </footer>
+      </div>
+
+      {/* Confirm Logout Modal */}
+      <ConfirmLogoutModal
+        isOpen={isLogoutConfirmOpen}
+        onCancel={() => setIsLogoutConfirmOpen(false)}
+        onConfirm={handleLogout}
+      />
 
       {/* Product Detail Modal */}
       <ProductDetailModal
