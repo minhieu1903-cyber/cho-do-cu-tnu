@@ -11,7 +11,10 @@
     "start": "nest start",
     "start:dev": "nest start --watch",
     "start:debug": "nest start --debug --watch",
-    "start:prod": "node dist/main"
+    "start:prod": "node dist/main",
+    "seed:demo": "node ../scripts/seed-demo.mjs",
+    "seed:demo:reset": "node ../scripts/seed-demo.mjs --reset",
+    "eval:ai": "node ../scripts/eval-ai-50.mjs"
   },
   "dependencies": {
     "@google/genai": "^3.11.0",

@@ -1,0 +1,68 @@
+# Khởi chạy đồng bộ toàn bộ hệ thống cục bộ (Sàn đồ cũ sinh viên TNU)
+# - Mặc định: backend đọc cấu hình từ ./backend/.env (kết nối Supabase PostgreSQL).
+# - Dự phòng PostgreSQL cục bộ: chạy kèm profile `local-db`:
+#     docker compose --profile local-db up -d --build
+#   (Lưu ý: hiện tại backend/src/app.module.ts bật SSL cho PostgreSQL để tương thích Supabase;
+#    nếu dùng container postgres cục bộ không SSL, hãy đảm bảo cấu hình SSL phù hợp.)
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: tnu-market-postgres
+    profiles: ["local-db"]
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-tnu_market}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - tnu_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-tnu_market}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: tnu-market-backend
+    restart: unless-stopped
+    env_file:
+      - ./backend/.env
+    environment:
+      PORT: ${BACKEND_PORT:-3000}
+    ports:
+      - "${BACKEND_PORT:-3000}:3000"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/api/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:3000}
+    container_name: tnu-market-frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${FRONTEND_PORT:-5173}:80"
+
+volumes:
+  tnu_pg_data:
