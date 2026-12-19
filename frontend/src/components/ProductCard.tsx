@@ -71,8 +71,8 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             onClick={(e) => onToggleFavorite(product, e)}
             className={`absolute top-1.5 right-1.5 sm:top-2.5 sm:right-2.5 p-1.5 sm:p-2 rounded-full backdrop-blur-xs transition-colors ${
               isFavorite
-                ? 'bg-rose-500 text-white shadow-xs'
-                : 'bg-white/85 text-slate-600 hover:bg-white hover:text-rose-500'
+                ? 'bg-[#E14E71] text-white shadow-xs'
+                : 'bg-white/85 text-slate-600 hover:bg-white hover:text-[#E14E71]'
             }`}
             title={isFavorite ? 'Bỏ yêu thích' : 'Lưu yêu thích'}
             aria-label={isFavorite ? 'Bỏ yêu thích' : 'Lưu yêu thích'}
@@ -97,12 +97,12 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             )}
           </div>
 
-          <h3 className="font-semibold text-slate-900 line-clamp-2 break-words text-sm leading-snug group-hover:text-emerald-700 transition-colors">
+          <h3 className="font-semibold text-slate-900 line-clamp-2 break-words text-sm leading-snug group-hover:text-[#D13B60] transition-colors">
             {product.title}
           </h3>
 
           <div className="flex flex-wrap items-center justify-between gap-1 sm:gap-2 pt-0.5">
-            <span className={`tabular-nums font-bold text-sm sm:text-base ${isSold ? 'text-slate-400 line-through' : 'text-emerald-700'}`}>
+            <span className={`tabular-nums font-bold text-sm sm:text-base ${isSold ? 'text-slate-400 line-through' : 'text-[#E14E71]'}`}>
               {formatPrice(product.price)}
             </span>
             <span className={`text-[10px] sm:text-[11px] px-1.5 sm:px-2 py-0.5 rounded-md font-medium border shrink-0 ${getProductStatusBadgeClass(product.status)}`}>
@@ -114,7 +114,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         <div className="space-y-2 sm:space-y-2.5 min-w-0">
           {/* Campus & Location */}
           <div className="space-y-1 text-[11px] sm:text-xs text-slate-500">
-            <div className="flex items-center gap-1 sm:gap-1.5 font-medium text-emerald-700 bg-emerald-50/70 border border-emerald-200/60 px-1.5 sm:px-2 py-0.5 rounded-md w-fit max-w-full">
+            <div className="flex items-center gap-1 sm:gap-1.5 font-medium text-[#D13B60] bg-[#FFF1F2] border border-pink-200/70 px-1.5 sm:px-2 py-0.5 rounded-md w-fit max-w-full">
               <GraduationCap className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" strokeWidth={1.75} />
               <span className="truncate">{formatCampus(product.campus)}</span>
             </div>
@@ -130,7 +130,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
               <span className="truncate">{product.sellerName}</span>
               {(product as any).isSellerVerified === true && (
                 <span title="Sinh viên TNU đã xác thực" className="inline-flex items-center shrink-0">
-                  <CheckCircle className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-emerald-600" strokeWidth={1.75} />
+                  <CheckCircle className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-sky-500" strokeWidth={1.75} />
                 </span>
               )}
             </div>

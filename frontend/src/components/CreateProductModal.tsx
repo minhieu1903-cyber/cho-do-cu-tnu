@@ -340,7 +340,7 @@ export const CreateProductModal: React.FC<CreateProductModalProps> = ({
 
         <div className="flex items-center justify-between gap-3 mb-5 pr-10">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 bg-emerald-50 text-emerald-700 border border-emerald-200/60 rounded-xl flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 bg-[#FFF1F2] text-[#D13B60] border border-pink-200/70 rounded-xl flex items-center justify-center shrink-0">
               <Sparkles className="w-5 h-5" strokeWidth={1.75} />
             </div>
             <div className="min-w-0">
@@ -393,8 +393,8 @@ export const CreateProductModal: React.FC<CreateProductModalProps> = ({
               </div>
             ))}
             {files.length < 10 && (
-              <label className="border-2 border-dashed border-emerald-300 hover:border-emerald-500 rounded-xl aspect-square flex flex-col items-center justify-center cursor-pointer bg-emerald-50/50 hover:bg-emerald-50 transition-colors text-emerald-700">
-                <Upload className="w-6 h-6 mb-1 text-emerald-600" />
+              <label className="border-2 border-dashed border-pink-300 hover:border-[#E14E71] rounded-xl aspect-square flex flex-col items-center justify-center cursor-pointer bg-[#FFF1F2]/60 hover:bg-[#FFF1F2] transition-colors text-[#D13B60]">
+                <Upload className="w-6 h-6 mb-1 text-[#E14E71]" />
                 <span className="text-xs font-semibold">Thêm ảnh</span>
                 <input
                   type="file"
@@ -409,10 +409,10 @@ export const CreateProductModal: React.FC<CreateProductModalProps> = ({
         </div>
 
         {/* Quick AI Assist Bar */}
-        <div className="space-y-3 mb-6 bg-emerald-900/5 p-4 rounded-2xl border border-emerald-200/60">
+        <div className="space-y-3 mb-6 bg-[#FFF1F2]/60 p-4 rounded-2xl border border-pink-200/80">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-emerald-900 uppercase tracking-wider flex items-center gap-1.5">
-              <Sparkles className="w-4 h-4 text-emerald-600" />
+            <span className="text-xs font-bold text-[#9D174D] uppercase tracking-wider flex items-center gap-1.5">
+              <Sparkles className="w-4 h-4 text-[#E14E71]" />
               <span>Trợ lý AI Tra cứu giá & Phân tích</span>
             </span>
           </div>
@@ -423,12 +423,12 @@ export const CreateProductModal: React.FC<CreateProductModalProps> = ({
               value={quickTitle}
               onChange={(e) => setQuickTitle(e.target.value)}
               placeholder="Tên / cấu hình sản phẩm (vd: Dell 15 DC15250 i3...)"
-              className="sm:col-span-2 px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs focus:border-emerald-500 focus:outline-none"
+              className="sm:col-span-2 px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs focus:border-[#E14E71] focus:outline-none"
             />
             <select
               value={quickCondition}
               onChange={(e) => setQuickCondition(e.target.value)}
-              className="px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs focus:border-emerald-500 focus:outline-none text-slate-700"
+              className="px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs focus:border-[#E14E71] focus:outline-none text-slate-700"
             >
               {AI_CONDITIONS.map((opt) => (
                 <option key={opt.value || 'auto'} value={opt.value}>
@@ -441,7 +441,7 @@ export const CreateProductModal: React.FC<CreateProductModalProps> = ({
               value={quickNotes}
               onChange={(e) => setQuickNotes(e.target.value)}
               placeholder="Ghi chú thêm (vd: Mua 3 tháng, còn bảo hành)"
-              className="px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs focus:border-emerald-500 focus:outline-none"
+              className="px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs focus:border-[#E14E71] focus:outline-none"
             />
           </div>
 
@@ -449,7 +449,7 @@ export const CreateProductModal: React.FC<CreateProductModalProps> = ({
             type="button"
             disabled={isAnalyzing}
             onClick={handleAiAnalyze}
-            className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 rounded-xl text-xs shadow-xs transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
+            className="w-full bg-gradient-to-r from-[#E14E71] to-[#EC4C82] hover:from-[#D13B60] hover:to-[#DC3A70] text-white font-semibold py-2.5 rounded-xl text-xs shadow-xs transition-all flex items-center justify-center gap-2 disabled:opacity-50"
           >
             {isAnalyzing ? (
               <>
@@ -489,10 +489,10 @@ export const CreateProductModal: React.FC<CreateProductModalProps> = ({
             );
 
             return (
-              <div className="p-4 bg-white border border-emerald-200 rounded-2xl shadow-sm space-y-3 text-xs">
+              <div className="p-4 bg-white border border-pink-200 rounded-2xl shadow-sm space-y-3 text-xs">
                 {/* Header + Provider Badge */}
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 text-emerald-900 font-bold">
+                  <div className="flex items-center gap-1.5 text-[#9D174D] font-bold">
                     <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
                     <span>Kết quả AI Định giá Hybrid</span>
                   </div>
@@ -514,13 +514,13 @@ export const CreateProductModal: React.FC<CreateProductModalProps> = ({
                     </p>
                   </div>
                 ) : (suggestedMin || suggestedMax || recommendedPrice) && (
-                  <div className="bg-emerald-50/80 border border-emerald-200/80 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="bg-[#FFF1F2]/80 border border-pink-200/80 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="space-y-0.5">
-                      <span className="text-[11px] font-semibold text-emerald-800 flex items-center gap-1">
-                        <TrendingUp className="w-3.5 h-3.5 text-emerald-600" />
+                      <span className="text-[11px] font-semibold text-[#BE185D] flex items-center gap-1">
+                        <TrendingUp className="w-3.5 h-3.5 text-[#E14E71]" />
                         <span>Khoảng giá đề xuất</span>
                       </span>
-                      <div className="text-base font-extrabold text-emerald-700 tracking-tight">
+                      <div className="text-base font-extrabold text-[#D13B60] tracking-tight">
                         {suggestedMin && suggestedMax
                           ? `${formatVnd(suggestedMin)} – ${formatVnd(suggestedMax)}`
                           : formatVnd((recommendedPrice ?? suggestedMin ?? suggestedMax)!)}
@@ -539,8 +539,8 @@ export const CreateProductModal: React.FC<CreateProductModalProps> = ({
                         onClick={() => handleApplySuggestedPrice(recommendedPrice)}
                         className={`inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 shadow-xs ${
                           priceAppliedFlash || isCurrentPriceRecommended
-                            ? 'bg-emerald-700 text-white'
-                            : 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                            ? 'bg-[#D13B60] text-white'
+                            : 'bg-[#E14E71] hover:bg-[#D13B60] text-white'
                         }`}
                       >
                         <Check className="w-3.5 h-3.5" />
@@ -563,10 +563,10 @@ export const CreateProductModal: React.FC<CreateProductModalProps> = ({
                     <div className="space-y-1.5">
                       <div className="flex flex-wrap items-center justify-between gap-1.5">
                         <span className="text-[11px] font-bold text-slate-800 flex items-center gap-1.5">
-                          <Database className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                          <Database className="w-3.5 h-3.5 text-[#E14E71] shrink-0" />
                           <span>Nội bộ Chợ TNU</span>
                         </span>
-                        <span className="text-[10px] font-semibold text-emerald-800 bg-white border border-emerald-200 px-2 py-0.5 rounded-full">
+                        <span className="text-[10px] font-semibold text-[#BE185D] bg-white border border-pink-200 px-2 py-0.5 rounded-full">
                           Đối chiếu {comparableCount ?? 0} tin cùng loại trên sàn
                         </span>
                       </div>
@@ -580,11 +580,11 @@ export const CreateProductModal: React.FC<CreateProductModalProps> = ({
                             {aiAnalysisResult.minPrice ? formatVnd(aiAnalysisResult.minPrice) : '—'}
                           </span>
                         </div>
-                        <div className="bg-white border border-emerald-200/80 rounded-lg p-1.5 text-center">
-                          <span className="block text-[9px] font-semibold text-emerald-700 uppercase">
+                        <div className="bg-white border border-pink-200/80 rounded-lg p-1.5 text-center">
+                          <span className="block text-[9px] font-semibold text-[#D13B60] uppercase">
                             AVG
                           </span>
-                          <span className="block text-[11px] font-bold text-emerald-800 mt-0.5 truncate">
+                          <span className="block text-[11px] font-bold text-[#9D174D] mt-0.5 truncate">
                             {aiAnalysisResult.avgPrice ? formatVnd(aiAnalysisResult.avgPrice) : '—'}
                           </span>
                         </div>
@@ -632,7 +632,7 @@ export const CreateProductModal: React.FC<CreateProductModalProps> = ({
                                   {sample.title}
                                 </p>
                                 <div className="flex items-center justify-between gap-1">
-                                  <span className="text-[11px] font-extrabold text-emerald-700 shrink-0">
+                                  <span className="text-[11px] font-extrabold text-[#E14E71] shrink-0">
                                     {formatVnd(sample.price)}
                                   </span>
                                   <span
@@ -764,8 +764,8 @@ export const CreateProductModal: React.FC<CreateProductModalProps> = ({
                 )}
 
                 {aiAnalysisResult.depreciationNote && (
-                  <p className="text-slate-700 bg-emerald-50/60 px-2.5 py-1.5 rounded-lg border border-emerald-100">
-                    <span className="font-semibold text-emerald-800">Khấu hao: </span>
+                  <p className="text-slate-700 bg-[#FFF1F2]/60 px-2.5 py-1.5 rounded-lg border border-pink-100">
+                    <span className="font-semibold text-[#BE185D]">Khấu hao: </span>
                     {aiAnalysisResult.depreciationNote}
                   </p>
                 )}
@@ -786,7 +786,7 @@ export const CreateProductModal: React.FC<CreateProductModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <label className="text-xs font-bold text-slate-700 flex items-center gap-1">
-                <Tag className="w-3.5 h-3.5 text-emerald-600" />
+                <Tag className="w-3.5 h-3.5 text-[#E14E71]" />
                 <span>Tiêu đề sản phẩm *</span>
               </label>
               <input
@@ -795,19 +795,19 @@ export const CreateProductModal: React.FC<CreateProductModalProps> = ({
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="vd: Thanh lý quạt điện mini phòng trọ"
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:border-emerald-500 focus:outline-none"
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:border-[#E14E71] focus:outline-none"
               />
             </div>
 
             <div className="space-y-1.5">
               <label className="text-xs font-bold text-slate-700 flex items-center gap-1">
-                <Tag className="w-3.5 h-3.5 text-emerald-600" />
+                <Tag className="w-3.5 h-3.5 text-[#E14E71]" />
                 <span>Danh mục</span>
               </label>
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:border-emerald-500 focus:outline-none"
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:border-[#E14E71] focus:outline-none"
               >
                 {categoryOptions.map((cat) => (
                   <option key={cat} value={cat}>
@@ -821,7 +821,7 @@ export const CreateProductModal: React.FC<CreateProductModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <label className="text-xs font-bold text-slate-700 flex items-center gap-1">
-                <DollarSign className="w-3.5 h-3.5 text-emerald-600" />
+                <DollarSign className="w-3.5 h-3.5 text-[#E14E71]" />
                 <span>Giá bán (VNĐ) *</span>
               </label>
               <input
@@ -831,13 +831,13 @@ export const CreateProductModal: React.FC<CreateProductModalProps> = ({
                 value={price}
                 onChange={(e) => setPrice(e.target.value === '' ? '' : Number(e.target.value))}
                 placeholder="vd: 80000"
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:border-emerald-500 focus:outline-none"
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:border-[#E14E71] focus:outline-none"
               />
             </div>
 
             <div className="space-y-1.5">
               <label className="text-xs font-bold text-slate-700 flex items-center gap-1">
-                <Tag className="w-3.5 h-3.5 text-emerald-600" />
+                <Tag className="w-3.5 h-3.5 text-[#E14E71]" />
                 <span>Tình trạng sản phẩm</span>
               </label>
               <input
@@ -845,7 +845,7 @@ export const CreateProductModal: React.FC<CreateProductModalProps> = ({
                 value={condition}
                 onChange={(e) => setCondition(e.target.value)}
                 placeholder="vd: Mới 95%, ít dùng, còn bảo hành"
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:border-emerald-500 focus:outline-none"
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:border-[#E14E71] focus:outline-none"
               />
             </div>
           </div>
@@ -853,13 +853,13 @@ export const CreateProductModal: React.FC<CreateProductModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <label className="text-xs font-bold text-slate-700 flex items-center gap-1">
-                <MapPin className="w-3.5 h-3.5 text-emerald-600" />
+                <MapPin className="w-3.5 h-3.5 text-[#E14E71]" />
                 <span>Trường Đại học (Campus)</span>
               </label>
               <select
                 value={campus}
                 onChange={(e) => setCampus(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:border-emerald-500 focus:outline-none"
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:border-[#E14E71] focus:outline-none"
               >
                 {campusOptions.map((campusName) => (
                   <option key={campusName} value={campusName}>
@@ -871,7 +871,7 @@ export const CreateProductModal: React.FC<CreateProductModalProps> = ({
 
             <div className="space-y-1.5">
               <label className="text-xs font-bold text-slate-700 flex items-center gap-1">
-                <MapPin className="w-3.5 h-3.5 text-emerald-600" />
+                <MapPin className="w-3.5 h-3.5 text-[#E14E71]" />
                 <span>Khu vực trọ / Địa điểm giao dịch</span>
               </label>
               <input
@@ -880,7 +880,7 @@ export const CreateProductModal: React.FC<CreateProductModalProps> = ({
                 value={location}
                 onChange={(e) => setLocation(e.target.value)}
                 placeholder="vd: Khu trọ Z115, Tân Thịnh"
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:border-emerald-500 focus:outline-none"
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:border-[#E14E71] focus:outline-none"
               />
               {areaOptions.length > 0 && (
                 <datalist id="tnu-area-suggestions">
@@ -895,7 +895,7 @@ export const CreateProductModal: React.FC<CreateProductModalProps> = ({
           <div className="space-y-3">
             <div className="space-y-1.5">
               <label className="text-xs font-bold text-slate-700 flex items-center gap-1">
-                <User className="w-3.5 h-3.5 text-emerald-600" />
+                <User className="w-3.5 h-3.5 text-[#E14E71]" />
                 <span>Tên người bán / Sinh viên *</span>
               </label>
               <input
@@ -904,7 +904,7 @@ export const CreateProductModal: React.FC<CreateProductModalProps> = ({
                 value={sellerName}
                 onChange={(e) => setSellerName(e.target.value)}
                 placeholder="vd: Nguyễn Văn A"
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:border-emerald-500 focus:outline-none"
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:border-[#E14E71] focus:outline-none"
               />
             </div>
 
@@ -922,14 +922,14 @@ export const CreateProductModal: React.FC<CreateProductModalProps> = ({
                   type="checkbox"
                   checked={showPhone}
                   onChange={(e) => setShowPhone(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 shrink-0 cursor-pointer accent-emerald-600"
+                  className="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#E14E71] focus:ring-[#E14E71] shrink-0 cursor-pointer accent-[#E14E71]"
                 />
               </label>
 
               {showPhone && (
                 <div className="space-y-1 pt-1 border-t border-slate-200/80">
                   <label className="text-xs font-bold text-slate-700 flex items-center gap-1">
-                    <Phone className="w-3.5 h-3.5 text-emerald-600" />
+                    <Phone className="w-3.5 h-3.5 text-[#E14E71]" />
                     <span>Số điện thoại / Zalo *</span>
                   </label>
                   <input
@@ -938,7 +938,7 @@ export const CreateProductModal: React.FC<CreateProductModalProps> = ({
                     value={sellerPhone}
                     onChange={(e) => setSellerPhone(e.target.value)}
                     placeholder="vd: 0912345678"
-                    className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs focus:border-emerald-500 focus:outline-none"
+                    className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs focus:border-[#E14E71] focus:outline-none"
                   />
                 </div>
               )}
@@ -947,7 +947,7 @@ export const CreateProductModal: React.FC<CreateProductModalProps> = ({
 
           <div className="space-y-1.5">
             <label className="text-xs font-bold text-slate-700 flex items-center gap-1">
-              <FileText className="w-3.5 h-3.5 text-emerald-600" />
+              <FileText className="w-3.5 h-3.5 text-[#E14E71]" />
               <span>Mô tả chi tiết sản phẩm</span>
             </label>
             <textarea
@@ -955,7 +955,7 @@ export const CreateProductModal: React.FC<CreateProductModalProps> = ({
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Mô tả tình trạng, phụ kiện đi kèm, lý do thanh lý..."
-              className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:border-emerald-500 focus:outline-none"
+              className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:border-[#E14E71] focus:outline-none"
             />
           </div>
 
@@ -977,7 +977,7 @@ export const CreateProductModal: React.FC<CreateProductModalProps> = ({
             <button
               type="submit"
               disabled={isSubmitting || user?.isBanned}
-              className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-6 py-2.5 rounded-xl text-xs shadow-md transition-all flex items-center gap-2 disabled:opacity-50"
+              className="bg-[#E14E71] hover:bg-[#D13B60] text-white font-bold px-6 py-2.5 rounded-xl text-xs shadow-md transition-all flex items-center gap-2 disabled:opacity-50"
             >
               {isSubmitting ? (
                 <>

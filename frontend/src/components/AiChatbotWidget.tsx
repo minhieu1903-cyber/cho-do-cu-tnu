@@ -393,17 +393,17 @@ export const AiChatbotWidget: React.FC<AiChatbotWidgetProps> = ({
           className="fixed inset-x-3 bottom-4 h-[78dvh] max-h-[calc(100dvh-2rem)] sm:inset-auto sm:right-6 sm:bottom-[92px] sm:w-[420px] sm:h-[600px] sm:max-h-[calc(100dvh-7.5rem)] z-40 bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden"
         >
           {/* Header */}
-          <div className="bg-white border-b border-slate-200/80 text-slate-900 px-4 py-3 flex items-center justify-between gap-2 shrink-0">
+          <div className="bg-gradient-to-r from-[#E14E71] to-[#EC4C82] text-white px-4 py-3 flex items-center justify-between gap-2 shrink-0">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200/60 flex items-center justify-center shrink-0">
+              <div className="w-9 h-9 rounded-xl bg-white/20 text-white border border-white/25 flex items-center justify-center shrink-0">
                 <Bot className="w-5 h-5" strokeWidth={1.75} />
               </div>
               <div className="min-w-0">
-                <h2 className="text-sm font-semibold leading-tight truncate flex items-center gap-1.5 text-slate-900">
+                <h2 className="text-sm font-semibold leading-tight truncate flex items-center gap-1.5 text-white">
                   <span>Trợ lý AI TNU Market</span>
-                  <Sparkles className="w-3.5 h-3.5 text-emerald-600 shrink-0" strokeWidth={1.75} />
+                  <Sparkles className="w-3.5 h-3.5 text-pink-100 shrink-0" strokeWidth={1.75} />
                 </h2>
-                <p className="text-[11px] text-slate-500 truncate">
+                <p className="text-[11px] text-rose-100 truncate">
                   {user?.fullName
                     ? `Xin chào, ${user.fullName}`
                     : 'Tư vấn tìm đồ cũ & mẹo mua bán an toàn'}
@@ -417,7 +417,7 @@ export const AiChatbotWidget: React.FC<AiChatbotWidgetProps> = ({
                 onClick={handleClearHistory}
                 disabled={isClearing || isSending || messages.length === 0}
                 title="Xóa lịch sử trò chuyện"
-                className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-medium text-slate-500 hover:text-slate-800 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-medium text-white/85 hover:text-white hover:bg-white/15 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
               >
                 {isClearing ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" strokeWidth={1.75} />
@@ -430,7 +430,7 @@ export const AiChatbotWidget: React.FC<AiChatbotWidgetProps> = ({
                 type="button"
                 onClick={() => setIsOpen(false)}
                 aria-label="Đóng khung chat AI"
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
+                className="p-1.5 rounded-lg text-white/85 hover:text-white hover:bg-white/15 transition-colors"
               >
                 <X className="w-4 h-4" strokeWidth={1.75} />
               </button>
@@ -441,13 +441,13 @@ export const AiChatbotWidget: React.FC<AiChatbotWidgetProps> = ({
           <div className="flex-1 overflow-y-auto scrollbar-thin px-4 py-4 space-y-3.5 bg-slate-50/70">
             {isLoadingHistory ? (
               <div className="h-full flex flex-col items-center justify-center gap-2 text-xs text-slate-500">
-                <Loader2 className="w-6 h-6 text-emerald-600 animate-spin" />
+                <Loader2 className="w-6 h-6 text-[#E14E71] animate-spin" />
                 <span>Đang tải lịch sử trò chuyện...</span>
               </div>
             ) : messages.length === 0 ? (
               <div className="h-full flex flex-col justify-center space-y-4 py-2">
                 <div className="text-center space-y-2 px-2">
-                  <div className="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-600 mx-auto flex items-center justify-center shadow-inner">
+                  <div className="w-12 h-12 rounded-2xl bg-[#FCE7F3] text-[#E14E71] mx-auto flex items-center justify-center shadow-inner">
                     <Sparkles className="w-6 h-6" />
                   </div>
                   <h3 className="text-sm font-bold text-slate-900">
@@ -468,10 +468,10 @@ export const AiChatbotWidget: React.FC<AiChatbotWidgetProps> = ({
                         key={prompt}
                         type="button"
                         onClick={() => handleSendMessage(prompt)}
-                        className="text-left text-xs font-medium text-slate-700 bg-white hover:bg-emerald-50 hover:text-emerald-800 hover:border-emerald-300 border border-slate-200 rounded-2xl px-3.5 py-2.5 transition-all shadow-2xs flex items-center justify-between gap-2 group"
+                        className="text-left text-xs font-medium text-[#BE185D] bg-[#FCE7F3] hover:bg-[#FBCFE8] border border-pink-200 rounded-2xl px-3.5 py-2.5 transition-all shadow-2xs flex items-center justify-between gap-2 group"
                       >
                         <span className="leading-snug">{prompt}</span>
-                        <ChevronRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-emerald-600 shrink-0 transition-transform group-hover:translate-x-0.5" />
+                        <ChevronRight className="w-3.5 h-3.5 text-[#E14E71] shrink-0 transition-transform group-hover:translate-x-0.5" />
                       </button>
                     ))}
                   </div>
@@ -493,7 +493,7 @@ export const AiChatbotWidget: React.FC<AiChatbotWidgetProps> = ({
                       <div
                         className={`max-w-[88%] rounded-2xl px-3.5 py-2.5 text-[13px] leading-relaxed shadow-2xs ${
                           isUser
-                            ? 'bg-emerald-600 text-white rounded-br-md'
+                            ? 'bg-[#E14E71] text-white rounded-br-md'
                             : 'bg-white text-slate-800 border border-slate-200 rounded-bl-md'
                         }`}
                       >
@@ -526,7 +526,7 @@ export const AiChatbotWidget: React.FC<AiChatbotWidgetProps> = ({
                                 key={item.id}
                                 type="button"
                                 onClick={() => onSelectProduct(item)}
-                                className="w-full text-left bg-white hover:bg-emerald-50/60 border border-slate-200 hover:border-emerald-300 rounded-2xl p-2 flex items-center gap-2.5 transition-all shadow-2xs group"
+                                className="w-full text-left bg-white hover:bg-[#FFF1F2]/70 border border-slate-200 hover:border-pink-300 rounded-2xl p-2 flex items-center gap-2.5 transition-all shadow-2xs group"
                               >
                                 <div className="w-16 h-16 rounded-xl overflow-hidden bg-slate-100 border border-slate-200 shrink-0">
                                   <img
@@ -538,7 +538,7 @@ export const AiChatbotWidget: React.FC<AiChatbotWidgetProps> = ({
                                 </div>
                                 <div className="min-w-0 flex-1 space-y-1">
                                   <div className="flex items-start justify-between gap-1.5">
-                                    <h4 className="text-xs font-bold text-slate-900 line-clamp-1 group-hover:text-emerald-800">
+                                    <h4 className="text-xs font-bold text-slate-900 line-clamp-1 group-hover:text-[#D13B60]">
                                       {item.title}
                                     </h4>
                                     <span
@@ -547,7 +547,7 @@ export const AiChatbotWidget: React.FC<AiChatbotWidgetProps> = ({
                                       {item.status}
                                     </span>
                                   </div>
-                                  <div className="text-xs font-extrabold text-emerald-700">
+                                  <div className="text-xs font-extrabold text-[#E14E71]">
                                     {formatVnd(item.price)}
                                   </div>
                                   {areaText && (
@@ -569,7 +569,7 @@ export const AiChatbotWidget: React.FC<AiChatbotWidgetProps> = ({
                 {isSending && (
                   <div className="flex items-start">
                     <div className="bg-white border border-slate-200 rounded-2xl rounded-bl-md px-3.5 py-2.5 text-xs text-slate-600 shadow-2xs flex items-center gap-2">
-                      <Loader2 className="w-3.5 h-3.5 text-emerald-600 animate-spin shrink-0" />
+                      <Loader2 className="w-3.5 h-3.5 text-[#E14E71] animate-spin shrink-0" />
                       <span>AI đang tìm kiếm và soạn câu trả lời...</span>
                     </div>
                   </div>
@@ -599,13 +599,13 @@ export const AiChatbotWidget: React.FC<AiChatbotWidgetProps> = ({
               onChange={(e) => setInputValue(e.target.value)}
               disabled={isSending}
               placeholder="Hỏi tìm đồ cũ, giá cả, khu vực..."
-              className="flex-1 bg-slate-50 border border-slate-200 rounded-2xl px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-emerald-500 focus:outline-none disabled:opacity-60"
+              className="flex-1 bg-slate-50 border border-slate-200 rounded-2xl px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-[#E14E71] focus:outline-none disabled:opacity-60"
             />
             <button
               type="submit"
               disabled={isSending || !inputValue.trim()}
               aria-label="Gửi tin nhắn"
-              className="w-10 h-10 rounded-2xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-45 disabled:cursor-not-allowed text-white flex items-center justify-center shadow-sm transition-colors shrink-0"
+              className="w-10 h-10 rounded-2xl bg-[#E14E71] hover:bg-[#D13B60] disabled:opacity-45 disabled:cursor-not-allowed text-white flex items-center justify-center shadow-sm transition-colors shrink-0"
             >
               {isSending ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -622,7 +622,7 @@ export const AiChatbotWidget: React.FC<AiChatbotWidgetProps> = ({
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
         aria-label={isOpen ? 'Đóng trợ lý AI' : 'Mở trợ lý AI TNU Market'}
-        className={`fixed bottom-5 right-4 sm:bottom-6 sm:right-6 h-12 px-5 sm:h-14 sm:px-6 items-center gap-2 sm:gap-2.5 bg-gradient-to-r from-emerald-600 via-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-[15px] sm:text-[15px] font-semibold rounded-full shadow-xl shadow-emerald-600/30 ring-4 ring-emerald-500/15 hover:scale-105 active:scale-[0.98] transition-all cursor-pointer ${
+        className={`fixed bottom-5 right-4 sm:bottom-6 sm:right-6 h-12 px-5 sm:h-14 sm:px-6 items-center gap-2 sm:gap-2.5 bg-gradient-to-r from-[#E14E71] to-[#EC4C82] hover:from-[#D13B60] hover:to-[#DC3A70] text-white text-[15px] sm:text-[15px] font-semibold rounded-full shadow-xl shadow-[#E14E71]/30 ring-4 ring-[#E14E71]/15 hover:scale-105 active:scale-[0.98] transition-all cursor-pointer ${
           isOpen ? 'hidden sm:inline-flex z-40' : 'inline-flex z-30'
         }`}
       >

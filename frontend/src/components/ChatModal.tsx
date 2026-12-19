@@ -584,7 +584,7 @@ export const ChatModal: React.FC<ChatModalProps> = ({
         {/* Top Modal Header */}
         <div className="flex items-center justify-between px-4 sm:px-5 py-3.5 border-b border-slate-200/80 bg-white shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 bg-emerald-50 text-emerald-700 border border-emerald-200/60 rounded-xl flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 bg-[#FFF1F2] text-[#D13B60] border border-pink-200/70 rounded-xl flex items-center justify-center shrink-0">
               <MessageSquare className="w-5 h-5" strokeWidth={1.75} />
             </div>
             <div className="min-w-0">
@@ -627,7 +627,7 @@ export const ChatModal: React.FC<ChatModalProps> = ({
                 Hội thoại ({conversations.length})
               </span>
               {loadingConversations && (
-                <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-600" />
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#E14E71]" />
               )}
             </div>
 
@@ -664,7 +664,7 @@ export const ChatModal: React.FC<ChatModalProps> = ({
                     onClick={() => handleSelectConv(conv.id)}
                     className={`w-full text-left px-3.5 py-3 flex items-start gap-3 transition-colors ${
                       isActive
-                        ? 'bg-emerald-50/90 border-l-4 border-l-emerald-600 pl-2.5'
+                        ? 'bg-[#FFF1F2]/90 border-l-4 border-l-[#E14E71] pl-2.5'
                         : 'hover:bg-white'
                     }`}
                   >
@@ -677,7 +677,7 @@ export const ChatModal: React.FC<ChatModalProps> = ({
                           className="w-11 h-11 rounded-full object-cover border border-slate-200"
                         />
                       ) : (
-                        <div className="w-11 h-11 rounded-full bg-emerald-600 text-white font-bold flex items-center justify-center text-sm">
+                        <div className="w-11 h-11 rounded-full bg-[#E14E71] text-white font-bold flex items-center justify-center text-sm">
                           {otherInitial}
                         </div>
                       )}
@@ -698,14 +698,14 @@ export const ChatModal: React.FC<ChatModalProps> = ({
                             {otherName}
                           </span>
                           {conv.otherUser?.isVerified && (
-                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                            <CheckCircle2 className="w-3.5 h-3.5 text-sky-500 shrink-0" />
                           )}
                         </div>
                         <span className="text-[10px] text-slate-400 shrink-0">{timeText}</span>
                       </div>
 
                       {conv.product && (
-                        <p className="text-[11px] font-semibold text-emerald-700 truncate mt-0.5">
+                        <p className="text-[11px] font-semibold text-[#D13B60] truncate mt-0.5">
                           {conv.product.title}
                         </p>
                       )}
@@ -741,7 +741,7 @@ export const ChatModal: React.FC<ChatModalProps> = ({
           >
             {!activeConversation ? (
               <div className="flex-1 flex flex-col items-center justify-center text-center p-8 bg-slate-50/40 space-y-3">
-                <div className="w-16 h-16 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center border border-emerald-100">
+                <div className="w-16 h-16 rounded-2xl bg-[#FFF1F2] text-[#E14E71] flex items-center justify-center border border-pink-100">
                   <MessageSquare className="w-8 h-8" />
                 </div>
                 <h3 className="font-bold text-slate-800 text-base">
@@ -771,7 +771,7 @@ export const ChatModal: React.FC<ChatModalProps> = ({
                         className="w-9 h-9 rounded-full object-cover border border-slate-200 shrink-0"
                       />
                     ) : (
-                      <div className="w-9 h-9 rounded-full bg-emerald-600 text-white font-bold flex items-center justify-center text-xs shrink-0">
+                      <div className="w-9 h-9 rounded-full bg-[#E14E71] text-white font-bold flex items-center justify-center text-xs shrink-0">
                         {(activeConversation.otherUser?.fullName || 'U').charAt(0).toUpperCase()}
                       </div>
                     )}
@@ -782,7 +782,7 @@ export const ChatModal: React.FC<ChatModalProps> = ({
                         </h3>
                         {activeConversation.otherUser?.isVerified && (
                           <span title="Sinh viên TNU đã xác thực" className="inline-flex">
-                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                            <CheckCircle2 className="w-3.5 h-3.5 text-sky-500 shrink-0" />
                           </span>
                         )}
                       </div>
@@ -813,12 +813,12 @@ export const ChatModal: React.FC<ChatModalProps> = ({
                               {activeConversation.product.status}
                             </span>
                             {isProductHidden && (
-                              <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md border bg-rose-50 text-rose-700 border-rose-200">
+                              <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md border bg-red-50 text-red-700 border-red-200">
                                 <AlertCircle className="w-3 h-3 shrink-0" />
                                 Tin đăng đang bị tạm ẩn
                               </span>
                             )}
-                            <span className="text-xs font-extrabold text-emerald-700">
+                            <span className="text-xs font-extrabold text-[#E14E71]">
                               {formatPrice(activeConversation.product.price)}
                             </span>
                           </div>
@@ -867,7 +867,7 @@ export const ChatModal: React.FC<ChatModalProps> = ({
                                   ? 'Không thể chốt bán khi tin đăng đang bị tạm ẩn'
                                   : undefined
                               }
-                              className="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold px-3 py-2 rounded-xl shadow-xs transition-colors"
+                              className="inline-flex items-center gap-1.5 bg-[#E14E71] hover:bg-[#D13B60] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold px-3 py-2 rounded-xl shadow-xs transition-colors"
                             >
                               {completing ? (
                                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1025,7 +1025,7 @@ export const ChatModal: React.FC<ChatModalProps> = ({
                 <div className="flex-1 overflow-y-auto scrollbar-thin px-4 py-4 space-y-3 bg-slate-50/50">
                   {loadingMessages && (
                     <div className="flex flex-col items-center justify-center py-12 gap-2">
-                      <Loader2 className="w-6 h-6 animate-spin text-emerald-600" />
+                      <Loader2 className="w-6 h-6 animate-spin text-[#E14E71]" />
                       <span className="text-xs text-slate-500">Đang tải tin nhắn...</span>
                     </div>
                   )}
@@ -1046,7 +1046,7 @@ export const ChatModal: React.FC<ChatModalProps> = ({
                   {!loadingMessages && !messagesError && messages.length === 0 && (
                     <div className="text-center py-10">
                       <span className="inline-flex items-center gap-1.5 bg-white border border-slate-200 text-slate-500 text-xs px-4 py-2 rounded-full shadow-2xs">
-                        <MessageSquare className="w-3.5 h-3.5 text-emerald-600" strokeWidth={1.75} />
+                        <MessageSquare className="w-3.5 h-3.5 text-[#E14E71]" strokeWidth={1.75} />
                         <span>Hãy gửi lời chào để bắt đầu trao đổi về sản phẩm này</span>
                       </span>
                     </div>
@@ -1063,7 +1063,7 @@ export const ChatModal: React.FC<ChatModalProps> = ({
                           <div
                             className={`max-w-[78%] sm:max-w-[70%] rounded-2xl px-3.5 py-2 shadow-2xs space-y-1.5 ${
                               isMine
-                                ? 'bg-emerald-600 text-white rounded-br-sm'
+                                ? 'bg-[#E14E71] text-white rounded-br-sm'
                                 : 'bg-white text-slate-800 border border-slate-200 rounded-bl-sm'
                             }`}
                           >
@@ -1094,7 +1094,7 @@ export const ChatModal: React.FC<ChatModalProps> = ({
 
                             <div
                               className={`flex items-center justify-end gap-1 text-[10px] ${
-                                isMine ? 'text-emerald-100' : 'text-slate-400'
+                                isMine ? 'text-rose-100' : 'text-slate-400'
                               }`}
                             >
                               <span>{formatMessageTime(msg.createdAt)}</span>
@@ -1154,11 +1154,11 @@ export const ChatModal: React.FC<ChatModalProps> = ({
                       type="button"
                       disabled={compressing || sending}
                       onClick={() => fileInputRef.current?.click()}
-                      className="p-2.5 text-slate-500 hover:text-emerald-700 hover:bg-emerald-50 rounded-xl border border-slate-200 transition-colors shrink-0 disabled:opacity-50"
+                      className="p-2.5 text-slate-500 hover:text-[#D13B60] hover:bg-[#FFF1F2] rounded-xl border border-slate-200 transition-colors shrink-0 disabled:opacity-50"
                       title="Đính kèm ảnh thực tế (tối đa 5MB)"
                     >
                       {compressing ? (
-                        <Loader2 className="w-5 h-5 animate-spin text-emerald-600" />
+                        <Loader2 className="w-5 h-5 animate-spin text-[#E14E71]" />
                       ) : (
                         <ImagePlus className="w-5 h-5" />
                       )}
@@ -1170,13 +1170,13 @@ export const ChatModal: React.FC<ChatModalProps> = ({
                       onChange={(e) => setDraft(e.target.value)}
                       onKeyDown={handleKeyDown}
                       placeholder="Nhập tin nhắn... (Enter để gửi, Shift+Enter xuống dòng)"
-                      className="flex-1 max-h-28 px-3.5 py-2.5 bg-slate-100 border border-transparent rounded-xl text-sm text-slate-900 focus:bg-white focus:border-emerald-500 focus:outline-none resize-none transition-all"
+                      className="flex-1 max-h-28 px-3.5 py-2.5 bg-slate-100 border border-transparent rounded-xl text-sm text-slate-900 focus:bg-white focus:border-[#E14E71] focus:outline-none resize-none transition-all"
                     />
 
                     <button
                       type="submit"
                       disabled={sending || compressing || (!draft.trim() && !imageFile)}
-                      className="p-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-400 text-white rounded-xl shadow-xs transition-colors shrink-0"
+                      className="p-2.5 bg-[#E14E71] hover:bg-[#D13B60] disabled:bg-slate-200 disabled:text-slate-400 text-white rounded-xl shadow-xs transition-colors shrink-0"
                       aria-label="Gửi tin nhắn"
                     >
                       {sending ? (

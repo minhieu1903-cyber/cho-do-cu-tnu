@@ -208,7 +208,7 @@ export const AdminVerificationsTab: React.FC<AdminVerificationsTabProps> = ({
     }
     if (status === 'rejected') {
       return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-rose-50 text-rose-700 border border-rose-200/70">
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-red-50 text-red-700 border border-red-200/70">
           <XCircle className="w-3 h-3" strokeWidth={1.75} />
           Từ chối
         </span>
@@ -234,7 +234,7 @@ export const AdminVerificationsTab: React.FC<AdminVerificationsTabProps> = ({
               onClick={() => setStatusFilter(f.value)}
               className={`px-3 py-1.5 rounded-md text-xs font-medium transition ${
                 statusFilter === f.value
-                  ? 'bg-white text-emerald-700 shadow-xs font-semibold border border-slate-200/80'
+                  ? 'bg-white text-[#D13B60] shadow-xs font-semibold border border-pink-200/80'
                   : 'text-slate-600 hover:text-slate-900 border border-transparent'
               }`}
             >
@@ -248,7 +248,7 @@ export const AdminVerificationsTab: React.FC<AdminVerificationsTabProps> = ({
       </div>
 
       {error && (
-        <div className="p-3.5 bg-rose-50 border border-rose-200/80 text-rose-700 rounded-xl text-xs font-medium flex items-center gap-2">
+        <div className="p-3.5 bg-red-50 border border-red-200/80 text-red-700 rounded-xl text-xs font-medium flex items-center gap-2">
           <AlertCircle className="w-4 h-4 shrink-0" strokeWidth={1.75} />
           <span>{error}</span>
         </div>
@@ -256,7 +256,7 @@ export const AdminVerificationsTab: React.FC<AdminVerificationsTabProps> = ({
 
       {loading ? (
         <div className="flex flex-col items-center justify-center py-14 gap-2 text-slate-500">
-          <Loader2 className="w-5 h-5 animate-spin text-emerald-600" strokeWidth={1.75} />
+          <Loader2 className="w-5 h-5 animate-spin text-[#E14E71]" strokeWidth={1.75} />
           <span className="text-xs font-medium">Đang tải danh sách hồ sơ xác thực thẻ SV...</span>
         </div>
       ) : items.length === 0 ? (
@@ -342,7 +342,7 @@ export const AdminVerificationsTab: React.FC<AdminVerificationsTabProps> = ({
                       </h4>
                       {renderStatusBadge(item.status)}
                       {item.user?.isVerified && (
-                        <span className="text-[11px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200/70 px-2 py-0.5 rounded-md">
+                        <span className="text-[11px] font-medium text-sky-700 bg-sky-50 border border-sky-200 px-2 py-0.5 rounded-md">
                           Đã có tích xanh
                         </span>
                       )}
@@ -367,7 +367,7 @@ export const AdminVerificationsTab: React.FC<AdminVerificationsTabProps> = ({
                           value={draft.studentId}
                           onChange={(e) => updateDraftField(item, 'studentId', e.target.value)}
                           placeholder="Nhập/sửa MSSV..."
-                          className="mt-1 w-full px-2 py-1 text-xs font-semibold text-slate-900 bg-white border border-slate-200 rounded-md focus:outline-none focus:border-emerald-500 tabular-nums"
+                          className="mt-1 w-full px-2 py-1 text-xs font-semibold text-slate-900 bg-white border border-slate-200 rounded-md focus:outline-none focus:border-[#E14E71] tabular-nums"
                         />
                       ) : (
                         <span className="font-semibold text-slate-900 tabular-nums mt-0.5 block">
@@ -386,7 +386,7 @@ export const AdminVerificationsTab: React.FC<AdminVerificationsTabProps> = ({
                           value={draft.university}
                           onChange={(e) => updateDraftField(item, 'university', e.target.value)}
                           placeholder="Nhập/sửa tên trường..."
-                          className="mt-1 w-full px-2 py-1 text-xs font-medium text-slate-900 bg-white border border-slate-200 rounded-md focus:outline-none focus:border-emerald-500"
+                          className="mt-1 w-full px-2 py-1 text-xs font-medium text-slate-900 bg-white border border-slate-200 rounded-md focus:outline-none focus:border-[#E14E71]"
                         />
                       ) : (
                         <span className="font-medium text-slate-900 mt-0.5 block">
@@ -459,7 +459,7 @@ export const AdminVerificationsTab: React.FC<AdminVerificationsTabProps> = ({
                           setRejectTarget(item);
                           setRejectReason(item.adminNote || '');
                         }}
-                        className="px-3 py-1.5 rounded-lg text-xs font-medium bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 transition inline-flex items-center gap-1.5 disabled:opacity-50"
+                        className="px-3 py-1.5 rounded-lg text-xs font-medium bg-white hover:bg-red-50 text-red-600 border border-red-200 transition inline-flex items-center gap-1.5 disabled:opacity-50"
                       >
                         <XCircle className="w-3.5 h-3.5" strokeWidth={1.75} />
                         Từ chối
@@ -540,7 +540,7 @@ export const AdminVerificationsTab: React.FC<AdminVerificationsTabProps> = ({
         <div className="fixed inset-0 z-70 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl border border-slate-200 space-y-4">
             <h4 className="font-semibold text-base text-slate-900 flex items-center gap-2">
-              <XCircle className="w-4 h-4 text-rose-600" strokeWidth={1.75} />
+              <XCircle className="w-4 h-4 text-red-600" strokeWidth={1.75} />
               Từ chối hồ sơ xác thực thẻ SV
             </h4>
             <p className="text-xs text-slate-500 leading-relaxed">
@@ -555,7 +555,7 @@ export const AdminVerificationsTab: React.FC<AdminVerificationsTabProps> = ({
               value={rejectReason}
               onChange={(e) => setRejectReason(e.target.value)}
               placeholder="Ví dụ: Ảnh thẻ bị mờ không đọc được MSSV, thẻ hết hạn..."
-              className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-rose-400"
+              className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-red-500"
             />
             <div className="flex justify-end gap-2">
               <button
@@ -573,7 +573,7 @@ export const AdminVerificationsTab: React.FC<AdminVerificationsTabProps> = ({
                 type="button"
                 disabled={processingId === rejectTarget.id}
                 onClick={() => handleReview(rejectTarget, 'rejected', rejectReason)}
-                className="px-3.5 py-2 rounded-lg text-xs font-medium bg-rose-600 hover:bg-rose-700 text-white transition disabled:opacity-50 inline-flex items-center gap-1.5"
+                className="px-3.5 py-2 rounded-lg text-xs font-medium bg-red-600 hover:bg-red-700 text-white transition disabled:opacity-50 inline-flex items-center gap-1.5"
               >
                 {processingId === rejectTarget.id && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 <span>Xác nhận từ chối</span>

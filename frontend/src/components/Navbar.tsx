@@ -102,7 +102,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             {hasMobileAlertDot && (
               <span
                 aria-hidden="true"
-                className="absolute top-2 right-2 w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-white"
+                className="absolute top-2 right-2 w-2.5 h-2.5 rounded-full bg-red-600 ring-2 ring-white"
               />
             )}
           </button>
@@ -111,9 +111,9 @@ export const Navbar: React.FC<NavbarProps> = ({
             type="button"
             onClick={onSelectHome}
             aria-label="Về trang chủ Chợ Đồ Cũ TNU"
-            className="flex items-center gap-2 shrink-0 rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+            className="flex items-center gap-2 shrink-0 rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E14E71]"
           >
-            <div className="w-8 h-8 bg-emerald-600 rounded-lg flex items-center justify-center text-white shadow-xs shrink-0">
+            <div className="w-8 h-8 bg-gradient-to-br from-[#E14E71] to-[#EC4C82] rounded-lg flex items-center justify-center text-white shadow-xs shrink-0">
               <ShoppingBag className="w-4 h-4" strokeWidth={1.85} />
             </div>
             <span className="hidden sm:inline font-bold text-base text-slate-900 tracking-tight whitespace-nowrap">
@@ -135,7 +135,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               onChange={(e) => onSearchChange(e.target.value)}
               placeholder="Tìm giáo trình, quạt, bàn ghế, Z115, Tân Thịnh..."
               aria-label="Tìm kiếm sản phẩm"
-              className="w-full h-10 sm:h-11 pl-10 pr-9 bg-slate-100/85 border border-slate-200/80 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 focus:outline-none transition-all"
+              className="w-full h-10 sm:h-11 pl-10 pr-9 bg-slate-100/85 border border-slate-200/80 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-[#E14E71] focus:ring-2 focus:ring-[#E14E71]/15 focus:outline-none transition-all"
             />
             {searchTerm && (
               <button
@@ -167,7 +167,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               isNotifOpen
                 ? 'bg-slate-100 text-slate-900'
                 : hasAnyNotification
-                  ? 'text-slate-700 hover:bg-rose-50 hover:text-rose-700'
+                  ? 'text-slate-700 hover:bg-red-50 hover:text-red-700'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
             }`}
           >
@@ -177,12 +177,12 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <span
                   aria-hidden="true"
                   className={`absolute inline-flex h-full w-full rounded-full opacity-75 animate-ping ${
-                    hasHiddenWarning || verificationRejected ? 'bg-rose-400' : 'bg-amber-400'
+                    hasHiddenWarning || verificationRejected ? 'bg-red-400' : 'bg-amber-400'
                   }`}
                 />
                 <span
                   className={`relative min-w-[19px] h-[19px] px-1 rounded-full text-white text-[10px] font-bold leading-none inline-flex items-center justify-center tabular-nums ring-2 ring-white shadow-xs ${
-                    hasHiddenWarning || verificationRejected ? 'bg-rose-500' : 'bg-amber-500'
+                    hasHiddenWarning || verificationRejected ? 'bg-red-600' : 'bg-amber-500'
                   }`}
                 >
                   {formattedBadge}
@@ -202,7 +202,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <div className="flex items-center gap-2">
                   <h2 className="text-sm font-bold text-slate-900">Thông báo</h2>
                   {hasAnyNotification && (
-                    <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-rose-100 text-rose-700 text-[11px] font-semibold inline-flex items-center justify-center tabular-nums">
+                    <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-red-100 text-red-700 text-[11px] font-semibold inline-flex items-center justify-center tabular-nums">
                       {formattedBadge}
                     </span>
                   )}
@@ -223,16 +223,16 @@ export const Navbar: React.FC<NavbarProps> = ({
                   <>
                     {/* Student Card Verification Rejected */}
                     {verificationRejected && (
-                      <div className="rounded-xl bg-rose-50/80 border border-rose-200/80 p-3 space-y-2.5">
+                      <div className="rounded-xl bg-red-50/80 border border-red-200/80 p-3 space-y-2.5">
                         <div className="flex items-start gap-2.5">
-                          <div className="w-8 h-8 rounded-lg bg-rose-100 text-rose-600 flex items-center justify-center shrink-0 mt-0.5">
+                          <div className="w-8 h-8 rounded-lg bg-red-100 text-red-600 flex items-center justify-center shrink-0 mt-0.5">
                             <IdCard className="w-4 h-4" strokeWidth={2} />
                           </div>
                           <div className="min-w-0 flex-1 space-y-1">
-                            <p className="text-xs font-semibold text-rose-900">
+                            <p className="text-xs font-semibold text-red-900">
                               Hồ sơ xác thực thẻ SV bị từ chối
                             </p>
-                            <p className="text-xs text-rose-800/90 leading-relaxed">
+                            <p className="text-xs text-red-800/90 leading-relaxed">
                               {verificationRejected.note
                                 ? `Lý do: ${verificationRejected.note}`
                                 : 'Ảnh thẻ sinh viên chưa đạt yêu cầu. Vui lòng cập nhật lại ảnh rõ nét.'}
@@ -246,7 +246,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                               setIsNotifOpen(false);
                               onOpenProfile();
                             }}
-                            className="w-full py-2 px-3 rounded-xl bg-white hover:bg-rose-100/70 text-rose-700 border border-rose-200 text-xs font-semibold transition-colors"
+                            className="w-full py-2 px-3 rounded-xl bg-white hover:bg-red-100/70 text-red-700 border border-red-200 text-xs font-semibold transition-colors"
                           >
                             Mở hồ sơ &amp; Nộp lại thẻ SV
                           </button>
@@ -256,16 +256,16 @@ export const Navbar: React.FC<NavbarProps> = ({
 
                     {/* Hidden Listings Warning */}
                     {hasHiddenWarning && (
-                      <div className="rounded-xl bg-rose-50/80 border border-rose-200/80 p-3 space-y-2.5">
+                      <div className="rounded-xl bg-red-50/80 border border-red-200/80 p-3 space-y-2.5">
                         <div className="flex items-start gap-2.5">
-                          <div className="w-8 h-8 rounded-lg bg-rose-100 text-rose-600 flex items-center justify-center shrink-0 mt-0.5">
+                          <div className="w-8 h-8 rounded-lg bg-red-100 text-red-600 flex items-center justify-center shrink-0 mt-0.5">
                             <AlertTriangle className="w-4 h-4" strokeWidth={2} />
                           </div>
                           <div className="min-w-0 flex-1 space-y-1">
-                            <p className="text-xs font-semibold text-rose-900">
+                            <p className="text-xs font-semibold text-red-900">
                               Cảnh báo kiểm duyệt tin đăng
                             </p>
-                            <p className="text-xs text-rose-800/90 leading-relaxed">
+                            <p className="text-xs text-red-800/90 leading-relaxed">
                               Bạn có{' '}
                               <strong className="font-bold tabular-nums">{hiddenListingsCount}</strong>{' '}
                               bài đăng đang bị tạm ẩn do vi phạm quy chế. Vui lòng gửi kháng cáo với Quản
@@ -276,7 +276,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                         <button
                           type="button"
                           onClick={handleViewAndAppeal}
-                          className="w-full py-2 px-3 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-[0.99] text-white text-xs font-semibold shadow-xs transition-all"
+                          className="w-full py-2 px-3 rounded-xl bg-red-600 hover:bg-red-700 active:scale-[0.99] text-white text-xs font-semibold shadow-xs transition-all"
                         >
                           Xem &amp; Kháng cáo ngay
                         </button>
@@ -328,7 +328,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                             className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${
                               isApproved
                                 ? 'bg-emerald-100 text-emerald-700'
-                                : 'bg-rose-100 text-rose-600'
+                                : 'bg-red-100 text-red-600'
                             }`}
                           >
                             {isApproved ? (
@@ -379,9 +379,9 @@ export const Navbar: React.FC<NavbarProps> = ({
           <button
             type="button"
             onClick={onOpenAiChat}
-            className="hidden lg:inline-flex items-center gap-2 h-10 px-3.5 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 hover:border-emerald-300 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="hidden lg:inline-flex items-center gap-2 h-10 px-3.5 rounded-xl border border-pink-200 bg-[#FFF1F2] text-[#D13B60] hover:bg-[#FCE7F3] hover:border-pink-300 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <Sparkles className="w-4 h-4 text-emerald-600 shrink-0" strokeWidth={2} />
+            <Sparkles className="w-4 h-4 text-[#E14E71] shrink-0" strokeWidth={2} />
             <span>Hỏi Trợ lý AI</span>
           </button>
         </div>

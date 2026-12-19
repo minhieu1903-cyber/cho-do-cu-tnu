@@ -145,7 +145,7 @@ export const VerifyStudentModal: React.FC<VerifyStudentModalProps> = ({
         </button>
 
         <div className="flex items-center gap-3 mb-6">
-          <div className="w-12 h-12 bg-emerald-100 text-emerald-600 rounded-2xl flex items-center justify-center shadow-inner">
+          <div className="w-12 h-12 bg-[#FFF1F2] text-[#E14E71] rounded-2xl flex items-center justify-center shadow-inner">
             <ShieldCheck className="w-6 h-6" />
           </div>
           <div>
@@ -179,8 +179,8 @@ export const VerifyStudentModal: React.FC<VerifyStudentModalProps> = ({
                 </button>
               </div>
             ) : (
-              <label className="border-2 border-dashed border-emerald-300 hover:border-emerald-500 rounded-2xl p-8 flex flex-col items-center justify-center cursor-pointer bg-emerald-50/40 hover:bg-emerald-50 transition-colors text-emerald-700">
-                <Upload className="w-8 h-8 mb-2 text-emerald-600" />
+              <label className="border-2 border-dashed border-pink-300 hover:border-[#E14E71] rounded-2xl p-8 flex flex-col items-center justify-center cursor-pointer bg-[#FFF1F2]/50 hover:bg-[#FFF1F2] transition-colors text-[#D13B60]">
+                <Upload className="w-8 h-8 mb-2 text-[#E14E71]" />
                 <span className="text-xs font-semibold">Nhấn để tải lên ảnh thẻ sinh viên</span>
                 <span className="text-[10px] text-slate-400 mt-1">JPG, PNG, WEBP tối đa 5MB</span>
                 <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handleFileChange} className="hidden" />
@@ -197,10 +197,10 @@ export const VerifyStudentModal: React.FC<VerifyStudentModalProps> = ({
 
           {/* AI scanning state */}
           {loading && (
-            <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl text-center space-y-2">
-              <Loader2 className="w-8 h-8 text-emerald-600 animate-spin mx-auto" />
-              <p className="text-xs font-bold text-emerald-900">AI Gemini đang quét và trích xuất thông tin thẻ sinh viên TNU...</p>
-              <p className="text-[11px] text-emerald-700">Đang đọc họ tên, MSSV, trường đại học từ ảnh...</p>
+            <div className="p-4 bg-[#FFF1F2] border border-pink-200 rounded-2xl text-center space-y-2">
+              <Loader2 className="w-8 h-8 text-[#E14E71] animate-spin mx-auto" />
+              <p className="text-xs font-bold text-[#9D174D]">AI Gemini đang quét và trích xuất thông tin thẻ sinh viên TNU...</p>
+              <p className="text-[11px] text-[#D13B60]">Đang đọc họ tên, MSSV, trường đại học từ ảnh...</p>
             </div>
           )}
 
@@ -227,28 +227,28 @@ export const VerifyStudentModal: React.FC<VerifyStudentModalProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 bg-white/80 p-3 rounded-xl border border-slate-200 text-slate-800">
                 <div className="flex items-center gap-2">
-                  <User className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                  <User className="w-3.5 h-3.5 text-[#E14E71] shrink-0" />
                   <span><strong>Họ tên:</strong> {aiResult.fullName || 'Không xác định'}</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Hash className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                  <Hash className="w-3.5 h-3.5 text-[#E14E71] shrink-0" />
                   <span><strong>MSSV:</strong> {aiResult.studentId || 'Không xác định'}</span>
                 </div>
                 <div className="col-span-full flex items-center gap-2">
-                  <Building className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                  <Building className="w-3.5 h-3.5 text-[#E14E71] shrink-0" />
                   <span><strong>Trường:</strong> {aiResult.university || 'Không xác định'}</span>
                 </div>
               </div>
 
               {aiResult.reason && (
                 <div className="flex items-start gap-1.5 italic text-slate-700 bg-white/60 p-2.5 rounded-lg border border-slate-200">
-                  <FileText className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                  <FileText className="w-3.5 h-3.5 text-[#E14E71] shrink-0 mt-0.5" />
                   <span>"{aiResult.reason}"</span>
                 </div>
               )}
 
               {aiResult.isValidStudentCard && (
-                <p className="text-emerald-700 font-semibold text-center pt-1">
+                <p className="text-sky-700 font-semibold text-center pt-1">
                   ✨ Đã cập nhật tích xanh sinh viên trên tài khoản của bạn!
                 </p>
               )}
@@ -259,7 +259,7 @@ export const VerifyStudentModal: React.FC<VerifyStudentModalProps> = ({
             <button
               type="submit"
               disabled={loading || !file}
-              className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 rounded-xl text-xs shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+              className="w-full bg-[#E14E71] hover:bg-[#D13B60] text-white font-bold py-3 rounded-xl text-xs shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-50"
             >
               {loading ? (
                 <>

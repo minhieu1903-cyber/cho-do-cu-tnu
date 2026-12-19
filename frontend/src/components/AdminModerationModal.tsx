@@ -542,7 +542,7 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({
         {/* Header */}
         <div className="flex items-center justify-between gap-4 px-5 py-3.5 border-b border-slate-200/80 bg-white shrink-0">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200/60 flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-[#FFF1F2] text-[#D13B60] border border-pink-200/70 flex items-center justify-center shrink-0">
               <ShieldCheck className="w-5 h-5" strokeWidth={1.75} />
             </div>
             <div className="min-w-0">
@@ -596,7 +596,7 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({
                 onClick={() => setActiveTab(item.id)}
                 className={`px-2.5 py-1.5 rounded-lg text-xs whitespace-nowrap inline-flex items-center gap-1.5 transition shrink-0 border ${
                   isActive
-                    ? 'bg-white shadow-xs text-emerald-700 font-semibold border-slate-200/80'
+                    ? 'bg-white shadow-xs text-[#D13B60] font-semibold border-pink-200/80'
                     : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100 border-transparent font-medium'
                 }`}
               >
@@ -606,7 +606,7 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({
                   <span
                     className={`px-1.5 py-0.5 text-[11px] leading-none rounded-md tabular-nums font-medium ${
                       isActive
-                        ? 'bg-emerald-50 text-emerald-700'
+                        ? 'bg-[#FFF1F2] text-[#D13B60]'
                         : item.highlight
                         ? 'bg-amber-50 text-amber-700'
                         : 'bg-slate-200/70 text-slate-600'
@@ -634,14 +634,14 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({
                   onClick={() => setActiveTab(item.id)}
                   className={`w-full px-3 py-2 rounded-lg text-xs flex items-center justify-between gap-2 transition text-left border ${
                     isActive
-                      ? 'bg-white shadow-xs text-emerald-700 font-semibold border-slate-200/80'
+                      ? 'bg-white shadow-xs text-[#D13B60] font-semibold border-pink-200/80'
                       : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 border-transparent font-medium'
                   }`}
                 >
                   <span className="flex items-center gap-2.5 min-w-0">
                     <Icon
                       className={`w-4 h-4 shrink-0 ${
-                        isActive ? 'text-emerald-600' : 'text-slate-400'
+                        isActive ? 'text-[#E14E71]' : 'text-slate-400'
                       }`}
                       strokeWidth={1.75}
                     />
@@ -651,7 +651,7 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({
                     <span
                       className={`px-1.5 py-0.5 text-[11px] leading-none rounded-md tabular-nums font-medium shrink-0 ${
                         isActive
-                          ? 'bg-emerald-50 text-emerald-700'
+                          ? 'bg-[#FFF1F2] text-[#D13B60]'
                           : item.highlight
                           ? 'bg-amber-50 text-amber-700'
                           : 'bg-slate-200/70 text-slate-600'
@@ -693,7 +693,7 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({
               <div className="bg-white border border-slate-200/80 rounded-xl p-4">
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-xs font-medium text-slate-500">Báo cáo chờ xử lý</p>
-                  <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0" />
+                  <span className="w-2 h-2 rounded-full bg-red-500 shrink-0" />
                 </div>
                 <p className="text-2xl font-semibold tabular-nums text-slate-900 mt-2">
                   {stats.pendingReports}
@@ -713,7 +713,7 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({
             )}
 
             {error && (
-              <div className="mb-5 p-3.5 bg-rose-50 border border-rose-200/80 text-rose-700 rounded-xl text-xs font-medium flex items-center gap-2">
+              <div className="mb-5 p-3.5 bg-red-50 border border-red-200/80 text-red-700 rounded-xl text-xs font-medium flex items-center gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0" strokeWidth={1.75} />
                 <span>{error}</span>
               </div>
@@ -730,7 +730,7 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({
             activeTab !== 'meta' &&
             activeTab !== 'stats' ? (
               <div className="flex flex-col justify-center items-center py-16 gap-2 text-slate-500">
-                <Loader2 className="w-5 h-5 animate-spin text-emerald-600" strokeWidth={1.75} />
+                <Loader2 className="w-5 h-5 animate-spin text-[#E14E71]" strokeWidth={1.75} />
                 <span className="text-xs font-medium">Đang tải dữ liệu hệ thống quản trị...</span>
               </div>
             ) : activeTab === 'flagged' ? (
@@ -775,7 +775,7 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({
                           <h3 className="text-sm font-semibold text-slate-900 line-clamp-1">
                             {p.title}
                           </h3>
-                          <p className="text-emerald-700 font-semibold text-sm tabular-nums">
+                          <p className="text-[#E14E71] font-semibold text-sm tabular-nums">
                             {Number(p.price).toLocaleString('vi-VN')} đ
                           </p>
                           <p className="text-xs text-slate-500">
@@ -831,7 +831,7 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({
                                   )
                               )
                             }
-                            className="px-3 py-1.5 bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-medium rounded-lg transition inline-flex items-center gap-1.5 disabled:opacity-50"
+                            className="px-3 py-1.5 bg-white border border-red-200 text-red-600 hover:bg-red-50 text-xs font-medium rounded-lg transition inline-flex items-center gap-1.5 disabled:opacity-50"
                           >
                             {processingId === p.id ? (
                               <Loader2 className="w-3.5 h-3.5 animate-spin" strokeWidth={1.75} />
@@ -890,7 +890,7 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({
                         onClick={() => setReportStatusFilter(opt.value)}
                         className={`px-2.5 py-1.5 rounded-md text-xs font-medium transition border ${
                           reportStatusFilter === opt.value
-                            ? 'bg-white text-emerald-700 shadow-xs font-semibold border-slate-200/80'
+                            ? 'bg-white text-[#D13B60] shadow-xs font-semibold border-pink-200/80'
                             : 'text-slate-600 hover:text-slate-900 border-transparent'
                         }`}
                       >
@@ -905,7 +905,7 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({
                       value={reportSearch}
                       onChange={(e) => setReportSearch(e.target.value)}
                       placeholder="Tìm tiêu đề tin, người báo cáo..."
-                      className="w-full pl-8 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500"
+                      className="w-full pl-8 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#E14E71]"
                     />
                   </div>
                 </div>
@@ -975,7 +975,7 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({
                           </p>
                         </div>
 
-                        <div className="border-l-2 border-rose-400 bg-slate-50 px-3 py-2 text-xs text-slate-700 rounded-r-lg max-w-xl">
+                        <div className="border-l-2 border-red-400 bg-slate-50 px-3 py-2 text-xs text-slate-700 rounded-r-lg max-w-xl">
                           <span className="font-medium text-slate-900">Lý do: </span>
                           <span>{r.reason}</span>
                           {r.details && (
@@ -1033,7 +1033,7 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({
                                   () => handleResolveReport(r.id, 'hide_product')
                                 )
                               }
-                              className="px-3 py-1.5 bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-medium rounded-lg transition inline-flex items-center gap-1.5 disabled:opacity-50"
+                              className="px-3 py-1.5 bg-white border border-red-200 text-red-600 hover:bg-red-50 text-xs font-medium rounded-lg transition inline-flex items-center gap-1.5 disabled:opacity-50"
                             >
                               {processingId === r.id ? (
                                 <Loader2 className="w-3.5 h-3.5 animate-spin" strokeWidth={1.75} />
@@ -1123,14 +1123,14 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({
                               <h4 className="text-sm font-semibold text-slate-900 line-clamp-1">
                                 {p.title}
                               </h4>
-                              <p className="text-emerald-700 font-semibold text-sm tabular-nums">
+                              <p className="text-[#E14E71] font-semibold text-sm tabular-nums">
                                 {Number(p.price).toLocaleString('vi-VN')} đ
                               </p>
                               <p className="text-xs text-slate-500">
                                 Người bán:{' '}
                                 <span className="font-medium text-slate-700">{p.sellerName}</span>
                               </p>
-                              <p className="text-xs text-rose-600">
+                              <p className="text-xs text-red-600">
                                 Lý do bị ẩn: {p.moderationReason || 'Vi phạm quy chế'}
                               </p>
                             </div>
@@ -1160,7 +1160,7 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({
                                   [p.id]: e.target.value,
                                 })
                               }
-                              className="w-full px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500"
+                              className="w-full px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#E14E71]"
                             />
 
                             <div className="flex items-center gap-2 justify-end flex-wrap">
@@ -1188,7 +1188,7 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({
                                     () => handleResolveAppeal(p.id, 'reject')
                                   )
                                 }
-                                className="px-3 py-1.5 bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-medium rounded-lg transition inline-flex items-center gap-1.5 disabled:opacity-50"
+                                className="px-3 py-1.5 bg-white border border-red-200 text-red-600 hover:bg-red-50 text-xs font-medium rounded-lg transition inline-flex items-center gap-1.5 disabled:opacity-50"
                               >
                                 <X className="w-3.5 h-3.5" strokeWidth={1.75} />
                                 Từ chối
@@ -1266,14 +1266,14 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({
                               <h4 className="text-sm font-semibold text-slate-900 line-clamp-1">
                                 {p.title}
                               </h4>
-                              <p className="text-emerald-700 font-semibold text-sm tabular-nums">
+                              <p className="text-[#E14E71] font-semibold text-sm tabular-nums">
                                 {Number(p.price).toLocaleString('vi-VN')} đ
                               </p>
                               <p className="text-xs text-slate-500">
                                 Người bán:{' '}
                                 <span className="font-medium text-slate-700">{p.sellerName}</span>
                               </p>
-                              <p className="text-xs text-rose-600">
+                              <p className="text-xs text-red-600">
                                 Lý do ẩn: {p.moderationReason || 'Vi phạm quy định'}
                               </p>
                             </div>
@@ -1304,7 +1304,7 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({
                                   () => handleAdminDeleteProduct(p.id)
                                 )
                               }
-                              className="px-3 py-1.5 bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-medium rounded-lg transition inline-flex items-center gap-1.5 disabled:opacity-50"
+                              className="px-3 py-1.5 bg-white border border-red-200 text-red-600 hover:bg-red-50 text-xs font-medium rounded-lg transition inline-flex items-center gap-1.5 disabled:opacity-50"
                             >
                               <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
                               Xóa vĩnh viễn
@@ -1360,7 +1360,7 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({
                         onClick={() => setAllProductsStatus(opt.value)}
                         className={`px-2.5 py-1.5 rounded-md text-xs font-medium transition border ${
                           allProductsStatus === opt.value
-                            ? 'bg-white text-emerald-700 shadow-xs font-semibold border-slate-200/80'
+                            ? 'bg-white text-[#D13B60] shadow-xs font-semibold border-pink-200/80'
                             : 'text-slate-600 hover:text-slate-900 border-transparent'
                         }`}
                       >
@@ -1375,14 +1375,14 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({
                       value={allProductsSearch}
                       onChange={(e) => setAllProductsSearch(e.target.value)}
                       placeholder="Tìm theo tiêu đề tin hoặc người bán..."
-                      className="w-full pl-8 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500"
+                      className="w-full pl-8 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#E14E71]"
                     />
                   </div>
                 </div>
 
                 {loadingAllProducts && allProducts.length === 0 ? (
                   <div className="flex flex-col justify-center items-center py-16 gap-2 text-slate-500">
-                    <Loader2 className="w-5 h-5 animate-spin text-emerald-600" strokeWidth={1.75} />
+                    <Loader2 className="w-5 h-5 animate-spin text-[#E14E71]" strokeWidth={1.75} />
                     <span className="text-xs font-medium">Đang tải danh sách tất cả tin đăng...</span>
                   </div>
                 ) : filteredAllProducts.length === 0 ? (
@@ -1421,7 +1421,7 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({
                                   {p.category}
                                 </span>
                                 {isHidden ? (
-                                  <span className="px-2 py-0.5 text-[11px] font-medium rounded-md bg-rose-50 text-rose-700 border border-rose-200/70">
+                                  <span className="px-2 py-0.5 text-[11px] font-medium rounded-md bg-red-50 text-red-700 border border-red-200/70">
                                     Đang bị ẩn
                                   </span>
                                 ) : isFlagged ? (
@@ -1452,7 +1452,7 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({
                                 {p.title}
                               </h4>
                               <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs">
-                                <span className="text-emerald-700 font-semibold tabular-nums">
+                                <span className="text-[#E14E71] font-semibold tabular-nums">
                                   {Number(p.price).toLocaleString('vi-VN')} đ
                                 </span>
                                 <span className="text-slate-500">
@@ -1542,7 +1542,7 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({
                                   () => handleAdminDeleteProduct(p.id)
                                 )
                               }
-                              className="px-2.5 py-1.5 bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-medium rounded-lg transition inline-flex items-center gap-1.5 disabled:opacity-50"
+                              className="px-2.5 py-1.5 bg-white border border-red-200 text-red-600 hover:bg-red-50 text-xs font-medium rounded-lg transition inline-flex items-center gap-1.5 disabled:opacity-50"
                             >
                               <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
                               Xóa vĩnh viễn
@@ -1589,7 +1589,7 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({
                         onClick={() => setUserStatusFilter(opt.value)}
                         className={`px-2.5 py-1.5 rounded-md text-xs font-medium transition border ${
                           userStatusFilter === opt.value
-                            ? 'bg-white text-emerald-700 shadow-xs font-semibold border-slate-200/80'
+                            ? 'bg-white text-[#D13B60] shadow-xs font-semibold border-pink-200/80'
                             : 'text-slate-600 hover:text-slate-900 border-transparent'
                         }`}
                       >
@@ -1604,7 +1604,7 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({
                       value={userSearch}
                       onChange={(e) => setUserSearch(e.target.value)}
                       placeholder="Tìm tên, email, MSSV, trường..."
-                      className="w-full pl-8 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500"
+                      className="w-full pl-8 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#E14E71]"
                     />
                   </div>
                 </div>
@@ -1661,8 +1661,8 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({
                               </td>
                               <td className="px-4 py-3">
                                 {u.isVerified ? (
-                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200/70">
-                                    <Check className="w-3 h-3" strokeWidth={2} />
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-sky-50 text-sky-700 border border-sky-200">
+                                    <Check className="w-3 h-3 text-sky-500" strokeWidth={2} />
                                     Đã xác thực
                                   </span>
                                 ) : (
@@ -1675,7 +1675,7 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({
                                 <span
                                   className={`px-2 py-0.5 rounded-md text-[11px] font-medium border ${
                                     u.role === 'admin'
-                                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200/70'
+                                      ? 'bg-[#FFF1F2] text-[#D13B60] border-pink-200/80'
                                       : 'bg-slate-100 text-slate-600 border-slate-200/70'
                                   }`}
                                 >
@@ -1685,12 +1685,12 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({
                               <td className="px-4 py-3">
                                 {u.isBanned ? (
                                   <div>
-                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-rose-50 text-rose-700 border border-rose-200/70">
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-red-50 text-red-700 border border-red-200/70">
                                       <Lock className="w-3 h-3" strokeWidth={1.75} />
                                       Đã khóa đăng tin
                                     </span>
                                     {u.banReason && (
-                                      <div className="text-[11px] text-rose-600 mt-1 max-w-xs">
+                                      <div className="text-[11px] text-red-600 mt-1 max-w-xs">
                                         Lý do: {u.banReason}
                                       </div>
                                     )}
@@ -1734,7 +1734,7 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({
                                       type="button"
                                       disabled={isAnyBusy}
                                       onClick={() => setBanModalUser(u)}
-                                      className="px-2.5 py-1.5 bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 font-medium rounded-lg text-xs transition inline-flex items-center gap-1.5 disabled:opacity-50"
+                                      className="px-2.5 py-1.5 bg-white border border-red-200 text-red-600 hover:bg-red-50 font-medium rounded-lg text-xs transition inline-flex items-center gap-1.5 disabled:opacity-50"
                                     >
                                       <Lock className="w-3.5 h-3.5" strokeWidth={1.75} />
                                       Khóa đăng tin
@@ -1779,7 +1779,7 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({
         <div className="fixed inset-0 z-60 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-5 border border-slate-200 space-y-4">
             <h3 className="text-base font-semibold text-slate-900 flex items-center gap-2">
-              <Ban className="w-4 h-4 text-rose-600" strokeWidth={1.75} />
+              <Ban className="w-4 h-4 text-red-600" strokeWidth={1.75} />
               Khóa quyền đăng tin của tài khoản
             </h3>
             <p className="text-xs text-slate-500 leading-relaxed">
@@ -1792,7 +1792,7 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({
               placeholder="Nhập lý do vi phạm (ví dụ: Đăng bán hàng cấm, lừa đảo sinh viên...)"
               value={banReasonInput}
               onChange={(e) => setBanReasonInput(e.target.value)}
-              className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-rose-400"
+              className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-red-500"
             />
             <div className="flex items-center justify-end gap-2 pt-1">
               <button
@@ -1810,7 +1810,7 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({
                 type="button"
                 disabled={processingId === banModalUser.id}
                 onClick={() => handleToggleUserBan(banModalUser)}
-                className="px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white font-medium rounded-lg text-xs transition disabled:opacity-50 inline-flex items-center gap-1.5"
+                className="px-3.5 py-2 bg-red-600 hover:bg-red-700 text-white font-medium rounded-lg text-xs transition disabled:opacity-50 inline-flex items-center gap-1.5"
               >
                 {processingId === banModalUser.id && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 <span>Xác nhận khóa</span>
@@ -1826,7 +1826,7 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[88vh] flex flex-col overflow-hidden border border-slate-200">
             <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-200/80 bg-white">
               <h3 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
-                <Eye className="w-4 h-4 text-emerald-600" strokeWidth={1.75} />
+                <Eye className="w-4 h-4 text-[#E14E71]" strokeWidth={1.75} />
                 Xem trước bài viết chi tiết
               </h3>
               <button
@@ -1844,7 +1844,7 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({
             <div className="flex-1 overflow-y-auto p-5 space-y-4">
               {loadingPreview ? (
                 <div className="flex flex-col justify-center items-center py-16 gap-2 text-slate-500">
-                  <Loader2 className="w-5 h-5 animate-spin text-emerald-600" strokeWidth={1.75} />
+                  <Loader2 className="w-5 h-5 animate-spin text-[#E14E71]" strokeWidth={1.75} />
                   <span className="text-xs">Đang tải chi tiết bài viết...</span>
                 </div>
               ) : previewProduct ? (
@@ -1868,7 +1868,7 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({
                       <span className="px-2 py-0.5 text-[11px] font-medium bg-slate-100 text-slate-700 rounded-md">
                         {previewProduct.category}
                       </span>
-                      <span className="px-2 py-0.5 text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200/70 rounded-md">
+                      <span className="px-2 py-0.5 text-[11px] font-medium bg-[#FFF1F2] text-[#D13B60] border border-pink-200/70 rounded-md">
                         {previewProduct.condition}
                       </span>
                       <span className="text-xs text-slate-400 tabular-nums">
@@ -1880,7 +1880,7 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({
                       {previewProduct.title}
                     </h2>
 
-                    <p className="text-xl font-semibold text-emerald-700 tabular-nums">
+                    <p className="text-xl font-semibold text-[#E14E71] tabular-nums">
                       {Number(previewProduct.price).toLocaleString('vi-VN')} đ
                     </p>
                   </div>

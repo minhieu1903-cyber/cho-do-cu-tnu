@@ -2,6 +2,13 @@
 
 @theme {
   --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --color-brand: #E14E71;
+  --color-brand-hover: #D13B60;
+  --color-brand-accent: #EC4C82;
+  --color-brand-soft: #FFF1F2;
+  --color-brand-soft-alt: #FCE7F3;
+  --color-brand-border: #FBCFE8;
+  --color-brand-border-rose: #FECDD3;
 }
 
 @layer base {

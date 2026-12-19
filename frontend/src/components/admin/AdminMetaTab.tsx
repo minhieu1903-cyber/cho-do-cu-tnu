@@ -315,7 +315,7 @@ export const AdminMetaTab: React.FC<AdminMetaTabProps> = ({
           onClick={() => setSubTab('categories')}
           className={`px-3 py-1.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 transition border ${
             subTab === 'categories'
-              ? 'bg-white text-emerald-700 border-slate-200/80 shadow-xs font-semibold'
+              ? 'bg-white text-[#D13B60] border-pink-200/80 shadow-xs font-semibold'
               : 'text-slate-600 hover:text-slate-900 border-transparent'
           }`}
         >
@@ -328,7 +328,7 @@ export const AdminMetaTab: React.FC<AdminMetaTabProps> = ({
           onClick={() => setSubTab('campuses')}
           className={`px-3 py-1.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 transition border ${
             subTab === 'campuses'
-              ? 'bg-white text-emerald-700 border-slate-200/80 shadow-xs font-semibold'
+              ? 'bg-white text-[#D13B60] border-pink-200/80 shadow-xs font-semibold'
               : 'text-slate-600 hover:text-slate-900 border-transparent'
           }`}
         >
@@ -339,7 +339,7 @@ export const AdminMetaTab: React.FC<AdminMetaTabProps> = ({
       </div>
 
       {error && (
-        <div className="p-3.5 bg-rose-50 border border-rose-200/80 text-rose-700 rounded-xl text-xs font-medium flex items-center gap-2">
+        <div className="p-3.5 bg-red-50 border border-red-200/80 text-red-700 rounded-xl text-xs font-medium flex items-center gap-2">
           <AlertCircle className="w-4 h-4 shrink-0" strokeWidth={1.75} />
           <span>{error}</span>
         </div>
@@ -347,7 +347,7 @@ export const AdminMetaTab: React.FC<AdminMetaTabProps> = ({
 
       {loading ? (
         <div className="flex flex-col items-center justify-center py-14 gap-2 text-slate-500">
-          <Loader2 className="w-5 h-5 animate-spin text-emerald-600" strokeWidth={1.75} />
+          <Loader2 className="w-5 h-5 animate-spin text-[#E14E71]" strokeWidth={1.75} />
           <span className="text-xs font-medium">Đang tải danh mục và trường/khu vực...</span>
         </div>
       ) : subTab === 'categories' ? (
@@ -363,19 +363,19 @@ export const AdminMetaTab: React.FC<AdminMetaTabProps> = ({
               value={newCatName}
               onChange={(e) => setNewCatName(e.target.value)}
               placeholder="Tên danh mục mới (vd: Nhạc cụ)"
-              className="flex-1 px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500"
+              className="flex-1 px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#E14E71]"
             />
             <input
               type="text"
               value={newCatIcon}
               onChange={(e) => setNewCatIcon(e.target.value)}
               placeholder="Icon (tùy chọn, vd: Music)"
-              className="sm:w-44 px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500"
+              className="sm:w-44 px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#E14E71]"
             />
             <button
               type="submit"
               disabled={busyId === 'create-cat'}
-              className="px-3.5 py-2 rounded-lg text-xs font-medium bg-emerald-600 hover:bg-emerald-700 text-white transition inline-flex items-center justify-center gap-1.5 disabled:opacity-50"
+              className="px-3.5 py-2 rounded-lg text-xs font-medium bg-[#E14E71] hover:bg-[#D13B60] text-white transition inline-flex items-center justify-center gap-1.5 disabled:opacity-50"
             >
               <Plus className="w-4 h-4" strokeWidth={1.75} />
               Thêm danh mục
@@ -407,7 +407,7 @@ export const AdminMetaTab: React.FC<AdminMetaTabProps> = ({
                               type="text"
                               value={editCatName}
                               onChange={(e) => setEditCatName(e.target.value)}
-                              className="w-full px-2.5 py-1.5 border border-emerald-500 rounded-lg bg-white text-slate-900 focus:outline-none"
+                              className="w-full px-2.5 py-1.5 border border-[#E14E71] rounded-lg bg-white text-slate-900 focus:outline-none"
                             />
                           ) : (
                             cat.name
@@ -422,7 +422,7 @@ export const AdminMetaTab: React.FC<AdminMetaTabProps> = ({
                               type="text"
                               value={editCatIcon}
                               onChange={(e) => setEditCatIcon(e.target.value)}
-                              className="w-28 px-2.5 py-1.5 border border-emerald-500 rounded-lg bg-white text-slate-900 focus:outline-none"
+                              className="w-28 px-2.5 py-1.5 border border-[#E14E71] rounded-lg bg-white text-slate-900 focus:outline-none"
                             />
                           ) : (
                             cat.icon || '—'
@@ -455,7 +455,7 @@ export const AdminMetaTab: React.FC<AdminMetaTabProps> = ({
                                   type="button"
                                   disabled={isBusy}
                                   onClick={() => handleSaveCategory(cat.id)}
-                                  className="p-1.5 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 transition"
+                                  className="p-1.5 rounded-lg bg-[#E14E71] text-white hover:bg-[#D13B60] transition"
                                   title="Lưu"
                                 >
                                   <Save className="w-3.5 h-3.5" strokeWidth={1.75} />
@@ -488,7 +488,7 @@ export const AdminMetaTab: React.FC<AdminMetaTabProps> = ({
                                   type="button"
                                   disabled={isBusy}
                                   onClick={() => handleDeleteCategory(cat)}
-                                  className="p-1.5 rounded-lg bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 transition"
+                                  className="p-1.5 rounded-lg bg-white border border-red-200 text-red-600 hover:bg-red-50 transition"
                                   title="Xóa"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
@@ -518,12 +518,12 @@ export const AdminMetaTab: React.FC<AdminMetaTabProps> = ({
               value={newCampusName}
               onChange={(e) => setNewCampusName(e.target.value)}
               placeholder="Tên trường / khu vực"
-              className="px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500"
+              className="px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#E14E71]"
             />
             <select
               value={newCampusType}
               onChange={(e) => setNewCampusType(e.target.value as CampusType)}
-              className="px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 focus:outline-none focus:border-emerald-500"
+              className="px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 focus:outline-none focus:border-[#E14E71]"
             >
               <option value="university">Trường Đại học</option>
               <option value="area">Khu vực trọ</option>
@@ -533,12 +533,12 @@ export const AdminMetaTab: React.FC<AdminMetaTabProps> = ({
               value={newCampusAddress}
               onChange={(e) => setNewCampusAddress(e.target.value)}
               placeholder="Địa chỉ (tùy chọn)"
-              className="px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500"
+              className="px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#E14E71]"
             />
             <button
               type="submit"
               disabled={busyId === 'create-campus'}
-              className="px-3.5 py-2 rounded-lg text-xs font-medium bg-emerald-600 hover:bg-emerald-700 text-white transition inline-flex items-center justify-center gap-1.5 disabled:opacity-50"
+              className="px-3.5 py-2 rounded-lg text-xs font-medium bg-[#E14E71] hover:bg-[#D13B60] text-white transition inline-flex items-center justify-center gap-1.5 disabled:opacity-50"
             >
               <Plus className="w-4 h-4" strokeWidth={1.75} />
               Thêm địa điểm
@@ -570,7 +570,7 @@ export const AdminMetaTab: React.FC<AdminMetaTabProps> = ({
                               type="text"
                               value={editCampusName}
                               onChange={(e) => setEditCampusName(e.target.value)}
-                              className="w-full px-2.5 py-1.5 border border-emerald-500 rounded-lg bg-white text-slate-900 focus:outline-none"
+                              className="w-full px-2.5 py-1.5 border border-[#E14E71] rounded-lg bg-white text-slate-900 focus:outline-none"
                             />
                           ) : (
                             campus.name
@@ -581,7 +581,7 @@ export const AdminMetaTab: React.FC<AdminMetaTabProps> = ({
                             <select
                               value={editCampusType}
                               onChange={(e) => setEditCampusType(e.target.value as CampusType)}
-                              className="px-2 py-1.5 border border-emerald-500 rounded-lg bg-white text-slate-900 focus:outline-none"
+                              className="px-2 py-1.5 border border-[#E14E71] rounded-lg bg-white text-slate-900 focus:outline-none"
                             >
                               <option value="university">Trường ĐH</option>
                               <option value="area">Khu vực trọ</option>
@@ -604,7 +604,7 @@ export const AdminMetaTab: React.FC<AdminMetaTabProps> = ({
                               type="text"
                               value={editCampusAddress}
                               onChange={(e) => setEditCampusAddress(e.target.value)}
-                              className="w-full px-2.5 py-1.5 border border-emerald-500 rounded-lg bg-white text-slate-900 focus:outline-none"
+                              className="w-full px-2.5 py-1.5 border border-[#E14E71] rounded-lg bg-white text-slate-900 focus:outline-none"
                             />
                           ) : (
                             campus.address || '—'
@@ -637,7 +637,7 @@ export const AdminMetaTab: React.FC<AdminMetaTabProps> = ({
                                   type="button"
                                   disabled={isBusy}
                                   onClick={() => handleSaveCampus(campus.id)}
-                                  className="p-1.5 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 transition"
+                                  className="p-1.5 rounded-lg bg-[#E14E71] text-white hover:bg-[#D13B60] transition"
                                   title="Lưu"
                                 >
                                   <Save className="w-3.5 h-3.5" strokeWidth={1.75} />
@@ -671,7 +671,7 @@ export const AdminMetaTab: React.FC<AdminMetaTabProps> = ({
                                   type="button"
                                   disabled={isBusy}
                                   onClick={() => handleDeleteCampus(campus)}
-                                  className="p-1.5 rounded-lg bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 transition"
+                                  className="p-1.5 rounded-lg bg-white border border-red-200 text-red-600 hover:bg-red-50 transition"
                                   title="Xóa"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />

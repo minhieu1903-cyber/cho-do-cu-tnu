@@ -116,7 +116,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       label: 'Tin đã lưu',
       icon: Heart,
       badge: favoritesCount,
-      badgeTone: 'emerald' as const,
+      badgeTone: 'brand' as const,
       tooltipSuffix: '',
       onClick: onSelectFavorites,
       visible: !isAdmin,
@@ -158,16 +158,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const renderBadge = (
     count: number,
-    tone: 'danger' | 'emerald' | 'neutral',
+    tone: 'danger' | 'brand' | 'neutral',
     isActive: boolean,
   ) => {
     if (count <= 0) return null;
     const toneClass =
       tone === 'danger'
-        ? 'bg-rose-500 text-white'
-        : tone === 'emerald'
+        ? 'bg-red-600 text-white'
+        : tone === 'brand'
           ? isActive
-            ? 'bg-emerald-600 text-white'
+            ? 'bg-[#E14E71] text-white'
             : 'bg-slate-100 text-slate-700'
           : 'bg-slate-100 text-slate-700';
 
@@ -188,9 +188,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
           type="button"
           onClick={() => handleAction(onSelectExplore, isDrawer)}
           title="Chợ Đồ Cũ TNU - ĐH Thái Nguyên"
-          className="flex items-center gap-2.5 min-w-0 text-left rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+          className="flex items-center gap-2.5 min-w-0 text-left rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E14E71]"
         >
-          <div className="w-10 h-10 bg-emerald-600 rounded-xl flex items-center justify-center text-white shadow-xs shrink-0">
+          <div className="w-10 h-10 bg-gradient-to-br from-[#E14E71] to-[#EC4C82] rounded-xl flex items-center justify-center text-white shadow-xs shrink-0">
             <ShoppingBag className="w-5 h-5" strokeWidth={1.85} />
           </div>
           <div className="min-w-0">
@@ -221,7 +221,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <button
             type="button"
             onClick={() => handleAction(onOpenCreateModal, isDrawer)}
-            className="w-full py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white text-sm font-semibold rounded-xl shadow-sm transition-all inline-flex items-center justify-center gap-2"
+            className="w-full py-2.5 px-4 bg-gradient-to-r from-[#E14E71] to-[#EC4C82] hover:from-[#D13B60] hover:to-[#DC3A70] active:scale-[0.99] text-white text-sm font-semibold rounded-xl shadow-sm transition-all inline-flex items-center justify-center gap-2"
           >
             <Plus className="w-[18px] h-[18px] shrink-0" strokeWidth={2.25} />
             <span>Đăng tin mới</span>
@@ -250,14 +250,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
               aria-current={isActive ? 'page' : undefined}
               className={`relative w-full min-h-[44px] rounded-xl transition-colors flex items-center gap-3 px-3.5 text-sm ${
                 isActive
-                  ? 'bg-emerald-50 text-emerald-700 font-semibold'
-                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 font-medium'
+                  ? 'bg-[#FFF1F2] text-[#D13B60] border border-pink-200 font-semibold'
+                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 font-medium border border-transparent'
               }`}
             >
               <Icon
                 className={`w-5 h-5 shrink-0 ${
-                  isActive ? 'text-emerald-600' : 'text-slate-500'
-                } ${item.id === 'favorites' && isActive ? 'fill-emerald-600/20' : ''}`}
+                  isActive ? 'text-[#E14E71]' : 'text-slate-500'
+                } ${item.id === 'favorites' && isActive ? 'fill-[#E14E71]/20' : ''}`}
                 strokeWidth={isActive ? 2 : 1.75}
               />
               <span className="truncate">{item.label}</span>
@@ -290,7 +290,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     className={`w-10 h-10 rounded-full font-semibold flex items-center justify-center text-sm border ${
                       isAdmin
                         ? 'bg-amber-50 text-amber-700 border-amber-200'
-                        : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                        : 'bg-[#FFF1F2] text-[#D13B60] border-pink-200'
                     }`}
                   >
                     {(user.fullName || user.email || 'U').charAt(0).toUpperCase()}
@@ -300,12 +300,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5 min-w-0">
-                  <span className="text-sm font-semibold text-slate-900 group-hover:text-emerald-700 transition-colors truncate">
+                  <span className="text-sm font-semibold text-slate-900 group-hover:text-[#D13B60] transition-colors truncate">
                     {user.fullName || user.email}
                   </span>
                   {!isAdmin && user.isVerified && (
                     <CheckCircle2
-                      className="w-4 h-4 text-emerald-600 shrink-0"
+                      className="w-4 h-4 text-sky-500 shrink-0"
                       strokeWidth={2}
                       aria-label="Sinh viên đã xác thực"
                     />
@@ -317,7 +317,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       Quản trị viên
                     </span>
                   ) : user.isVerified ? (
-                    <span className="text-xs text-emerald-700 font-medium truncate">
+                    <span className="text-xs text-sky-700 font-medium truncate">
                       SV đã xác thực
                     </span>
                   ) : (

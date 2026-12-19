@@ -172,7 +172,7 @@ export const Filters: React.FC<FiltersProps> = ({
               onClick={() => onFilterChange({ category: cat === 'Tất cả' ? '' : cat })}
               className={`px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition-colors shrink-0 border ${
                 isActive
-                  ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                  ? 'bg-[#E14E71] text-white border-[#E14E71] shadow-xs'
                   : 'bg-slate-50 text-slate-600 border-slate-200/70 hover:bg-slate-100 hover:text-slate-900'
               }`}
             >
@@ -186,7 +186,7 @@ export const Filters: React.FC<FiltersProps> = ({
       <div className="flex flex-col gap-2.5">
         <div className="flex items-center gap-2 flex-wrap">
           {/* Campus dropdown */}
-          <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200/80 hover:border-slate-300 px-2.5 py-1.5 sm:py-2 rounded-xl text-xs flex-1 min-w-[160px] md:flex-initial md:w-52 transition-colors focus-within:bg-white focus-within:border-emerald-500">
+          <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200/80 hover:border-slate-300 px-2.5 py-1.5 sm:py-2 rounded-xl text-xs flex-1 min-w-[160px] md:flex-initial md:w-52 transition-colors focus-within:bg-white focus-within:border-[#E14E71]">
             <GraduationCap className="w-3.5 h-3.5 text-slate-400 shrink-0" strokeWidth={1.75} />
             <select
               aria-label="Lọc theo trường"
@@ -208,14 +208,14 @@ export const Filters: React.FC<FiltersProps> = ({
             onClick={() => setShowMobileAdvanced((prev) => !prev)}
             className={`md:hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors shrink-0 ${
               showMobileAdvanced || advancedCount > 0
-                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                ? 'bg-[#FFF1F2] text-[#D13B60] border-pink-200'
                 : 'bg-slate-50 text-slate-700 border-slate-200/80'
             }`}
           >
             <SlidersHorizontal className="w-3.5 h-3.5" strokeWidth={1.75} />
             <span>Bộ lọc nâng cao</span>
             {advancedCount > 0 && (
-              <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-emerald-600 text-white text-[10px] font-bold">
+              <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-[#E14E71] text-white text-[10px] font-bold">
                 {advancedCount}
               </span>
             )}
@@ -229,7 +229,7 @@ export const Filters: React.FC<FiltersProps> = ({
           {/* Desktop Area, Condition, Status selects */}
           <div className="hidden md:flex items-center gap-2 flex-wrap flex-1">
             {/* Area dropdown */}
-            <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200/80 hover:border-slate-300 px-2.5 py-2 rounded-xl text-xs w-40 transition-colors focus-within:bg-white focus-within:border-emerald-500">
+            <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200/80 hover:border-slate-300 px-2.5 py-2 rounded-xl text-xs w-40 transition-colors focus-within:bg-white focus-within:border-[#E14E71]">
               <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" strokeWidth={1.75} />
               <select
                 aria-label="Lọc theo khu vực/phường"
@@ -247,7 +247,7 @@ export const Filters: React.FC<FiltersProps> = ({
             </div>
 
             {/* Condition dropdown */}
-            <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200/80 hover:border-slate-300 px-2.5 py-2 rounded-xl text-xs w-48 transition-colors focus-within:bg-white focus-within:border-emerald-500">
+            <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200/80 hover:border-slate-300 px-2.5 py-2 rounded-xl text-xs w-48 transition-colors focus-within:bg-white focus-within:border-[#E14E71]">
               <Tag className="w-3.5 h-3.5 text-slate-400 shrink-0" strokeWidth={1.75} />
               <select
                 aria-label="Lọc theo tình trạng đồ"
@@ -265,7 +265,7 @@ export const Filters: React.FC<FiltersProps> = ({
             </div>
 
             {/* Status dropdown */}
-            <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200/80 hover:border-slate-300 px-2.5 py-2 rounded-xl text-xs w-36 transition-colors focus-within:bg-white focus-within:border-emerald-500">
+            <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200/80 hover:border-slate-300 px-2.5 py-2 rounded-xl text-xs w-36 transition-colors focus-within:bg-white focus-within:border-[#E14E71]">
               <CircleDot className="w-3.5 h-3.5 text-slate-400 shrink-0" strokeWidth={1.75} />
               <select
                 aria-label="Lọc theo trạng thái"
@@ -294,7 +294,7 @@ export const Filters: React.FC<FiltersProps> = ({
             <button
               type="button"
               onClick={handleReset}
-              className="hidden md:inline-flex items-center gap-1 px-2.5 py-2 rounded-xl text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200/80 transition-colors shrink-0 ml-auto"
+              className="hidden md:inline-flex items-center gap-1 px-2.5 py-2 rounded-xl text-xs font-semibold text-red-600 bg-red-50 hover:bg-red-100 border border-red-200/80 transition-colors shrink-0 ml-auto"
             >
               <X className="w-3.5 h-3.5" />
               <span>Xóa bộ lọc</span>
@@ -310,7 +310,7 @@ export const Filters: React.FC<FiltersProps> = ({
         >
           {/* Mobile-only Area, Condition, Status selects */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 md:hidden">
-            <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200/80 px-2.5 py-1.5 rounded-xl text-xs focus-within:bg-white focus-within:border-emerald-500">
+            <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200/80 px-2.5 py-1.5 rounded-xl text-xs focus-within:bg-white focus-within:border-[#E14E71]">
               <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" strokeWidth={1.75} />
               <select
                 aria-label="Khu vực/Phường"
@@ -327,7 +327,7 @@ export const Filters: React.FC<FiltersProps> = ({
               </select>
             </div>
 
-            <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200/80 px-2.5 py-1.5 rounded-xl text-xs focus-within:bg-white focus-within:border-emerald-500">
+            <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200/80 px-2.5 py-1.5 rounded-xl text-xs focus-within:bg-white focus-within:border-[#E14E71]">
               <Tag className="w-3.5 h-3.5 text-slate-400 shrink-0" strokeWidth={1.75} />
               <select
                 aria-label="Tình trạng đồ"
@@ -344,7 +344,7 @@ export const Filters: React.FC<FiltersProps> = ({
               </select>
             </div>
 
-            <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200/80 px-2.5 py-1.5 rounded-xl text-xs focus-within:bg-white focus-within:border-emerald-500">
+            <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200/80 px-2.5 py-1.5 rounded-xl text-xs focus-within:bg-white focus-within:border-[#E14E71]">
               <CircleDot className="w-3.5 h-3.5 text-slate-400 shrink-0" strokeWidth={1.75} />
               <select
                 aria-label="Trạng thái tin"
@@ -384,7 +384,7 @@ export const Filters: React.FC<FiltersProps> = ({
                   onClick={() => handlePresetClick(preset.minPrice, preset.maxPrice)}
                   className={`px-2.5 py-1 rounded-lg text-[11px] font-medium border transition-colors whitespace-nowrap ${
                     active
-                      ? 'bg-emerald-600 text-white border-emerald-600'
+                      ? 'bg-[#E14E71] text-white border-[#E14E71]'
                       : 'bg-slate-50 text-slate-600 border-slate-200/80 hover:bg-slate-100 hover:text-slate-900'
                   }`}
                 >
@@ -404,7 +404,7 @@ export const Filters: React.FC<FiltersProps> = ({
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') applyPriceRange();
                 }}
-                className="w-24 bg-slate-50 border border-slate-200/80 rounded-lg px-2 py-1 text-[11px] text-slate-700 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-emerald-500 tabular-nums"
+                className="w-24 bg-slate-50 border border-slate-200/80 rounded-lg px-2 py-1 text-[11px] text-slate-700 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-[#E14E71] tabular-nums"
               />
               <span className="text-slate-400 text-xs">–</span>
               <input
@@ -418,7 +418,7 @@ export const Filters: React.FC<FiltersProps> = ({
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') applyPriceRange();
                 }}
-                className="w-24 bg-slate-50 border border-slate-200/80 rounded-lg px-2 py-1 text-[11px] text-slate-700 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-emerald-500 tabular-nums"
+                className="w-24 bg-slate-50 border border-slate-200/80 rounded-lg px-2 py-1 text-[11px] text-slate-700 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-[#E14E71] tabular-nums"
               />
             </div>
           </div>
@@ -435,22 +435,22 @@ export const Filters: React.FC<FiltersProps> = ({
                     ...(e.target.checked && filters.status === 'Đã bán' ? { status: '' } : {}),
                   })
                 }
-                className="w-3.5 h-3.5 accent-emerald-600 rounded border-slate-300 cursor-pointer shrink-0"
+                className="w-3.5 h-3.5 accent-[#E14E71] rounded border-slate-300 cursor-pointer shrink-0"
               />
               <span className="text-[11px] font-medium text-slate-700 whitespace-nowrap">
                 Ẩn đã bán
               </span>
             </label>
 
-            <label className="flex items-center gap-1.5 cursor-pointer bg-emerald-50/70 hover:bg-emerald-50 border border-emerald-200/80 px-2.5 py-1 rounded-lg transition-colors">
+            <label className="flex items-center gap-1.5 cursor-pointer bg-sky-50/80 hover:bg-sky-50 border border-sky-200/80 px-2.5 py-1 rounded-lg transition-colors">
               <input
                 type="checkbox"
                 checked={filters.verifiedOnly}
                 onChange={(e) => onFilterChange({ verifiedOnly: e.target.checked })}
-                className="w-3.5 h-3.5 accent-emerald-600 rounded border-emerald-300 cursor-pointer shrink-0"
+                className="w-3.5 h-3.5 accent-sky-600 rounded border-sky-300 cursor-pointer shrink-0"
               />
-              <span className="text-[11px] font-medium text-emerald-800 flex items-center gap-1 whitespace-nowrap">
-                <CheckCircle className="w-3 h-3 text-emerald-600 shrink-0" strokeWidth={1.75} />
+              <span className="text-[11px] font-medium text-sky-700 flex items-center gap-1 whitespace-nowrap">
+                <CheckCircle className="w-3 h-3 text-sky-500 shrink-0" strokeWidth={1.75} />
                 SV đã xác thực
               </span>
             </label>
@@ -459,7 +459,7 @@ export const Filters: React.FC<FiltersProps> = ({
               <button
                 type="button"
                 onClick={handleReset}
-                className="md:hidden inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200/80 transition-colors ml-auto"
+                className="md:hidden inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold text-red-600 bg-red-50 hover:bg-red-100 border border-red-200/80 transition-colors ml-auto"
               >
                 <X className="w-3 h-3" />
                 <span>Xóa bộ lọc</span>

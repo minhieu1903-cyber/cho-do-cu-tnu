@@ -363,7 +363,7 @@ export const MyListingsModal: React.FC<MyListingsModalProps> = ({
         {/* Header */}
         <div className="flex items-center justify-between px-5 sm:px-6 py-3.5 border-b border-slate-200/80 bg-white">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 bg-emerald-50 text-emerald-700 border border-emerald-200/60 rounded-xl flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 bg-[#FFF1F2] text-[#D13B60] border border-pink-200/70 rounded-xl flex items-center justify-center shrink-0">
               <ShoppingBag className="w-5 h-5" strokeWidth={1.75} />
             </div>
             <div className="min-w-0">
@@ -383,7 +383,7 @@ export const MyListingsModal: React.FC<MyListingsModalProps> = ({
         <div className="p-5 sm:p-6 max-h-[72vh] overflow-y-auto scrollbar-thin space-y-4">
           {loading && (
             <div className="flex flex-col items-center justify-center py-12 gap-3">
-              <Loader2 className="w-8 h-8 text-emerald-600 animate-spin" />
+              <Loader2 className="w-8 h-8 text-[#E14E71] animate-spin" />
               <p className="text-xs text-slate-500">Đang tải tin đăng của bạn...</p>
             </div>
           )}
@@ -433,9 +433,13 @@ export const MyListingsModal: React.FC<MyListingsModalProps> = ({
                     onClick={() => setStatusFilter(opt.value)}
                     className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
                       statusFilter === opt.value
-                        ? opt.value === 'reserved'
+                        ? opt.value === 'reserved' || opt.value === 'flagged'
                           ? 'bg-amber-50 text-amber-700 border-amber-200'
-                          : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                          : opt.value === 'active'
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            : opt.value === 'hidden'
+                              ? 'bg-red-50 text-red-700 border-red-200'
+                              : 'bg-[#FFF1F2] text-[#D13B60] border-pink-200'
                         : 'bg-slate-50 text-slate-600 border-slate-200/80 hover:bg-slate-100 hover:text-slate-900'
                     }`}
                   >
@@ -460,7 +464,7 @@ export const MyListingsModal: React.FC<MyListingsModalProps> = ({
                   key={item.id}
                   className={`rounded-xl p-4 flex flex-col gap-3 transition-all border ${
                     isHidden
-                      ? 'bg-rose-50/30 border-rose-200 hover:border-rose-300'
+                      ? 'bg-red-50/30 border-red-200 hover:border-red-300'
                       : 'bg-white border-slate-200/80 hover:border-slate-300'
                   }`}
                 >
@@ -475,7 +479,7 @@ export const MyListingsModal: React.FC<MyListingsModalProps> = ({
                     />
                     <div className="space-y-1 min-w-0 flex-1">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-xs bg-emerald-50 text-emerald-800 font-bold px-2 py-0.5 rounded-md border border-emerald-200">
+                        <span className="text-xs bg-[#FFF1F2] text-[#D13B60] font-bold px-2 py-0.5 rounded-md border border-pink-200">
                           {item.category}
                         </span>
                         {!isHidden && (
@@ -493,7 +497,7 @@ export const MyListingsModal: React.FC<MyListingsModalProps> = ({
                       </div>
                       <h4 className="font-bold text-slate-900 text-sm line-clamp-1 break-words">{item.title}</h4>
                       <div className="flex items-center gap-3 text-xs text-slate-500 font-medium">
-                        <span className="text-emerald-700 font-bold tabular-nums">{formatPrice(item.price)}</span>
+                        <span className="text-[#E14E71] font-bold tabular-nums">{formatPrice(item.price)}</span>
                         <span>•</span>
                         <span className="flex items-center gap-1">
                           <MapPin className="w-3.5 h-3.5 text-slate-400" strokeWidth={1.75} />
@@ -513,8 +517,8 @@ export const MyListingsModal: React.FC<MyListingsModalProps> = ({
                             onClick={() => handleOpenEdit(item)}
                             className={`px-3 py-2 rounded-xl text-xs font-bold border transition-all flex items-center gap-1.5 ${
                               editingProductId === item.id
-                                ? 'bg-emerald-600 border-emerald-600 text-white'
-                                : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-emerald-50 hover:border-emerald-200 hover:text-emerald-700'
+                                ? 'bg-[#E14E71] border-[#E14E71] text-white'
+                                : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-[#FFF1F2] hover:border-pink-200 hover:text-[#D13B60]'
                             }`}
                             title="Sửa tin đăng"
                           >
@@ -524,7 +528,7 @@ export const MyListingsModal: React.FC<MyListingsModalProps> = ({
 
                           <div className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-100 p-0.5 gap-0.5">
                             {actionId === item.id && (
-                              <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-600 mx-1.5" />
+                              <Loader2 className="w-3.5 h-3.5 animate-spin text-[#E14E71] mx-1.5" />
                             )}
                             {PRODUCT_STATUS_OPTIONS.map((statusOption) => {
                               const isCurrent = item.status === statusOption;
@@ -570,14 +574,14 @@ export const MyListingsModal: React.FC<MyListingsModalProps> = ({
                     <div
                       className={`rounded-xl p-3.5 space-y-2.5 border ${
                         isHidden
-                          ? 'bg-rose-50/80 border-rose-200 text-rose-900'
+                          ? 'bg-red-50/80 border-red-200 text-red-900'
                           : 'bg-amber-50/70 border-amber-200/80 text-amber-900'
                       }`}
                     >
                       <div className="flex items-start gap-2.5">
                         <AlertTriangle
                           className={`w-4 h-4 shrink-0 mt-0.5 ${
-                            isHidden ? 'text-rose-600' : 'text-amber-600'
+                            isHidden ? 'text-red-600' : 'text-amber-600'
                           }`}
                           strokeWidth={1.75}
                         />
@@ -586,7 +590,7 @@ export const MyListingsModal: React.FC<MyListingsModalProps> = ({
                             <span
                               className={`inline-block text-[11px] font-semibold px-2 py-0.5 rounded-md border ${
                                 isHidden
-                                  ? 'bg-rose-100/80 text-rose-800 border-rose-200'
+                                  ? 'bg-red-100/80 text-red-800 border-red-200'
                                   : 'bg-amber-100/80 text-amber-800 border-amber-200'
                               }`}
                             >
@@ -603,7 +607,7 @@ export const MyListingsModal: React.FC<MyListingsModalProps> = ({
                           {item.moderationReason && (
                             <p className="text-xs leading-snug">
                               <span className="font-semibold">Lý do vi phạm:</span>{' '}
-                              <span className={isHidden ? 'text-rose-700 font-medium' : 'text-amber-800 font-medium'}>
+                              <span className={isHidden ? 'text-red-700 font-medium' : 'text-amber-800 font-medium'}>
                                 {item.moderationReason}
                               </span>
                             </p>
@@ -642,13 +646,13 @@ export const MyListingsModal: React.FC<MyListingsModalProps> = ({
                                 setAppealFormOpenId(item.id);
                                 setAppealText('');
                               }}
-                              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold rounded-xl shadow-xs transition-colors"
+                              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-xl shadow-xs transition-colors"
                             >
                               <AlertCircle className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
                               <span>Gửi kháng cáo / Giải trình</span>
                             </button>
                           ) : (
-                            <div className="bg-white border border-rose-200 rounded-xl p-3 space-y-2 shadow-2xs">
+                            <div className="bg-white border border-red-200 rounded-xl p-3 space-y-2 shadow-2xs">
                               <div className="flex items-center justify-between">
                                 <span className="text-xs font-semibold text-slate-800">Gửi giải trình kháng cáo</span>
                                 <button
@@ -665,10 +669,10 @@ export const MyListingsModal: React.FC<MyListingsModalProps> = ({
                                 onChange={(e) => setAppealText(e.target.value)}
                                 placeholder="Nhập giải trình lý do (tối thiểu 10 ký tự)..."
                                 rows={2}
-                                className="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-slate-800 focus:bg-white focus:outline-none focus:border-rose-500 resize-none"
+                                className="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-slate-800 focus:bg-white focus:outline-none focus:border-red-500 resize-none"
                               />
                               <div className="flex justify-between items-center gap-2">
-                                <span className={`inline-flex items-center gap-1 text-[11px] font-medium ${appealText.trim().length < 10 ? 'text-rose-600' : 'text-emerald-600'}`}>
+                                <span className={`inline-flex items-center gap-1 text-[11px] font-medium ${appealText.trim().length < 10 ? 'text-red-600' : 'text-emerald-600'}`}>
                                   {appealText.trim().length < 10 ? (
                                     <span>Cần tối thiểu 10 ký tự ({appealText.trim().length}/10)</span>
                                   ) : (
@@ -682,7 +686,7 @@ export const MyListingsModal: React.FC<MyListingsModalProps> = ({
                                   type="button"
                                   disabled={appealSubmittingId === item.id || appealText.trim().length < 10}
                                   onClick={() => handleSendAppeal(item.id, appealText)}
-                                  className="px-3.5 py-1.5 bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs font-semibold rounded-xl shadow-xs transition-colors"
+                                  className="px-3.5 py-1.5 bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white text-xs font-semibold rounded-xl shadow-xs transition-colors"
                                 >
                                   {appealSubmittingId === item.id ? 'Đang gửi...' : 'Gửi giải trình'}
                                 </button>
@@ -730,7 +734,7 @@ export const MyListingsModal: React.FC<MyListingsModalProps> = ({
                             value={editTitle}
                             onChange={(e) => setEditTitle(e.target.value)}
                             placeholder="Nhập tiêu đề sản phẩm"
-                            className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:border-emerald-500"
+                            className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:border-[#E14E71]"
                           />
                         </div>
 
@@ -744,7 +748,7 @@ export const MyListingsModal: React.FC<MyListingsModalProps> = ({
                             value={editPrice}
                             onChange={(e) => setEditPrice(e.target.value === '' ? '' : Number(e.target.value))}
                             placeholder="1000 - 500000000"
-                            className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:border-emerald-500"
+                            className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:border-[#E14E71]"
                           />
                         </div>
 
@@ -755,7 +759,7 @@ export const MyListingsModal: React.FC<MyListingsModalProps> = ({
                             value={editCondition}
                             onChange={(e) => setEditCondition(e.target.value)}
                             placeholder="vd: Mới 90%, ít sử dụng"
-                            className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:border-emerald-500"
+                            className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:border-[#E14E71]"
                           />
                         </div>
 
@@ -764,7 +768,7 @@ export const MyListingsModal: React.FC<MyListingsModalProps> = ({
                           <select
                             value={editCategory}
                             onChange={(e) => setEditCategory(e.target.value)}
-                            className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:border-emerald-500"
+                            className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:border-[#E14E71]"
                           >
                             {editCategory && !categoryOptions.includes(editCategory) && (
                               <option value={editCategory}>{editCategory}</option>
@@ -782,7 +786,7 @@ export const MyListingsModal: React.FC<MyListingsModalProps> = ({
                           <select
                             value={editCampus}
                             onChange={(e) => setEditCampus(e.target.value)}
-                            className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:border-emerald-500"
+                            className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:border-[#E14E71]"
                           >
                             {editCampus && !campusOptions.includes(editCampus) && (
                               <option value={editCampus}>{editCampus}</option>
@@ -803,7 +807,7 @@ export const MyListingsModal: React.FC<MyListingsModalProps> = ({
                             value={editLocation}
                             onChange={(e) => setEditLocation(e.target.value)}
                             placeholder="vd: Khu trọ Z115, Tân Thịnh, Cổng ĐH CNTT..."
-                            className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:border-emerald-500"
+                            className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:border-[#E14E71]"
                           />
                         </div>
 
@@ -821,7 +825,7 @@ export const MyListingsModal: React.FC<MyListingsModalProps> = ({
                               type="checkbox"
                               checked={editShowPhone}
                               onChange={(e) => setEditShowPhone(e.target.checked)}
-                              className="mt-0.5 h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 shrink-0 cursor-pointer accent-emerald-600"
+                              className="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#E14E71] focus:ring-[#E14E71] shrink-0 cursor-pointer accent-[#E14E71]"
                             />
                           </label>
                           {editShowPhone && (
@@ -833,7 +837,7 @@ export const MyListingsModal: React.FC<MyListingsModalProps> = ({
                                 value={editPhone}
                                 onChange={(e) => setEditPhone(e.target.value)}
                                 placeholder="vd: 0987654321"
-                                className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:border-emerald-500"
+                                className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:border-[#E14E71]"
                               />
                             </div>
                           )}
@@ -846,7 +850,7 @@ export const MyListingsModal: React.FC<MyListingsModalProps> = ({
                             value={editDescription}
                             onChange={(e) => setEditDescription(e.target.value)}
                             placeholder="Mô tả chi tiết tình trạng, phụ kiện kèm theo..."
-                            className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:border-emerald-500 resize-none"
+                            className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:border-[#E14E71] resize-none"
                           />
                         </div>
                       </div>
@@ -866,7 +870,7 @@ export const MyListingsModal: React.FC<MyListingsModalProps> = ({
                         <button
                           type="submit"
                           disabled={isUpdating}
-                          className="px-4 py-1.5 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 transition-colors flex items-center gap-1.5 shadow-xs"
+                          className="px-4 py-1.5 rounded-xl text-xs font-bold text-white bg-[#E14E71] hover:bg-[#D13B60] disabled:opacity-50 transition-colors flex items-center gap-1.5 shadow-xs"
                         >
                           {isUpdating ? (
                             <>
@@ -897,7 +901,7 @@ export const MyListingsModal: React.FC<MyListingsModalProps> = ({
           <div className="bg-white rounded-2xl max-w-md w-full overflow-hidden shadow-2xl border border-slate-200">
             <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-200/80 bg-white">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200/60 flex items-center justify-center shrink-0">
+                <div className="w-9 h-9 rounded-xl bg-[#FFF1F2] text-[#D13B60] border border-pink-200/70 flex items-center justify-center shrink-0">
                   <Handshake className="w-5 h-5" strokeWidth={1.75} />
                 </div>
                 <div className="min-w-0">
@@ -924,7 +928,7 @@ export const MyListingsModal: React.FC<MyListingsModalProps> = ({
 
               {loadingBuyers && (
                 <div className="flex items-center justify-center py-6 gap-2 text-xs text-slate-500">
-                  <Loader2 className="w-4 h-4 animate-spin text-emerald-600" />
+                  <Loader2 className="w-4 h-4 animate-spin text-[#E14E71]" />
                   <span>Đang tải danh sách người đã nhắn tin...</span>
                 </div>
               )}
@@ -945,8 +949,8 @@ export const MyListingsModal: React.FC<MyListingsModalProps> = ({
                         key={buyer.id}
                         className={`flex items-center gap-3 p-3 rounded-2xl border cursor-pointer transition-all ${
                           checked
-                            ? 'bg-emerald-50 border-emerald-500 ring-2 ring-emerald-500/20'
-                            : 'bg-white border-slate-200 hover:border-emerald-300'
+                            ? 'bg-[#FFF1F2] border-[#E14E71] ring-2 ring-[#E14E71]/20'
+                            : 'bg-white border-slate-200 hover:border-pink-300'
                         }`}
                       >
                         <input
@@ -955,7 +959,7 @@ export const MyListingsModal: React.FC<MyListingsModalProps> = ({
                           value={buyer.id}
                           checked={checked}
                           onChange={() => setSelectedBuyerId(buyer.id)}
-                          className="accent-emerald-600 w-4 h-4 shrink-0"
+                          className="accent-[#E14E71] w-4 h-4 shrink-0"
                         />
                         {buyer.avatar ? (
                           <img
@@ -964,7 +968,7 @@ export const MyListingsModal: React.FC<MyListingsModalProps> = ({
                             className="w-9 h-9 rounded-full object-cover border border-slate-200 shrink-0"
                           />
                         ) : (
-                          <div className="w-9 h-9 rounded-full bg-emerald-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
+                          <div className="w-9 h-9 rounded-full bg-[#E14E71] text-white font-bold text-xs flex items-center justify-center shrink-0">
                             {buyer.fullName.charAt(0).toUpperCase()}
                           </div>
                         )}
@@ -974,7 +978,7 @@ export const MyListingsModal: React.FC<MyListingsModalProps> = ({
                               {buyer.fullName}
                             </span>
                             {buyer.isVerified && (
-                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                              <CheckCircle2 className="w-3.5 h-3.5 text-sky-500 shrink-0" />
                             )}
                           </div>
                           <p className="text-[11px] text-slate-500 truncate">
@@ -1036,7 +1040,7 @@ export const MyListingsModal: React.FC<MyListingsModalProps> = ({
                 type="button"
                 disabled={confirmingComplete || loadingBuyers}
                 onClick={handleConfirmComplete}
-                className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 transition-colors flex items-center gap-1.5 shadow-xs"
+                className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-[#E14E71] hover:bg-[#D13B60] disabled:opacity-50 transition-colors flex items-center gap-1.5 shadow-xs"
               >
                 {confirmingComplete && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 <span>Xác nhận Đã bán</span>

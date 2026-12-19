@@ -159,7 +159,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
         {/* Header Branding */}
         <div className="flex items-center gap-3 mb-6">
-          <div className="w-12 h-12 bg-emerald-600 text-white rounded-2xl flex items-center justify-center shadow-md shadow-emerald-600/20">
+          <div className="w-12 h-12 bg-gradient-to-br from-[#E14E71] to-[#EC4C82] text-white rounded-2xl flex items-center justify-center shadow-md shadow-[#E14E71]/20">
             <ShieldCheck className="w-6 h-6" />
           </div>
           <div>
@@ -175,7 +175,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             onClick={() => setActiveTab('login')}
             className={`flex-1 py-2 text-xs font-bold rounded-xl transition-all ${
               activeTab === 'login'
-                ? 'bg-white text-emerald-700 shadow-sm'
+                ? 'bg-white text-[#D13B60] shadow-sm'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
@@ -186,7 +186,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             onClick={() => setActiveTab('register')}
             className={`flex-1 py-2 text-xs font-bold rounded-xl transition-all ${
               activeTab === 'register'
-                ? 'bg-white text-emerald-700 shadow-sm'
+                ? 'bg-white text-[#D13B60] shadow-sm'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
@@ -199,7 +199,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           <form onSubmit={handleLogin} className="space-y-4">
             <div className="space-y-1.5">
               <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-                <Mail className="w-3.5 h-3.5 text-emerald-600" />
+                <Mail className="w-3.5 h-3.5 text-[#E14E71]" />
                 <span>Email sinh viên / tài khoản</span>
               </label>
               <input
@@ -208,13 +208,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 value={loginEmail}
                 onChange={(e) => setLoginEmail(e.target.value)}
                 placeholder="vd: sinhvien@ictu.edu.vn"
-                className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:border-emerald-500 focus:outline-none"
+                className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:border-[#E14E71] focus:outline-none"
               />
             </div>
 
             <div className="space-y-1.5">
               <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-                <Lock className="w-3.5 h-3.5 text-emerald-600" />
+                <Lock className="w-3.5 h-3.5 text-[#E14E71]" />
                 <span>Mật khẩu</span>
               </label>
               <input
@@ -223,7 +223,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 value={loginPassword}
                 onChange={(e) => setLoginPassword(e.target.value)}
                 placeholder="••••••••"
-                className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:border-emerald-500 focus:outline-none"
+                className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:border-[#E14E71] focus:outline-none"
               />
             </div>
 
@@ -237,7 +237,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             <button
               type="submit"
               disabled={loginLoading}
-              className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 rounded-xl text-xs shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-50 mt-2"
+              className="w-full bg-[#E14E71] hover:bg-[#D13B60] text-white font-bold py-3 rounded-xl text-xs shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-50 mt-2"
             >
               {loginLoading ? (
                 <>
@@ -256,7 +256,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           <form onSubmit={handleRegister} className="space-y-3.5 max-h-[60vh] overflow-y-auto pr-1">
             <div className="space-y-1">
               <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-                <User className="w-3.5 h-3.5 text-emerald-600" />
+                <User className="w-3.5 h-3.5 text-[#E14E71]" />
                 <span>Họ và tên sinh viên *</span>
               </label>
               <input
@@ -265,13 +265,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 value={regFullName}
                 onChange={(e) => setRegFullName(e.target.value)}
                 placeholder="vd: Nguyễn Văn A"
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:border-emerald-500 focus:outline-none"
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:border-[#E14E71] focus:outline-none"
               />
             </div>
 
             <div className="space-y-1">
               <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-                <Mail className="w-3.5 h-3.5 text-emerald-600" />
+                <Mail className="w-3.5 h-3.5 text-[#E14E71]" />
                 <span>Email sinh viên *</span>
               </label>
               <input
@@ -280,13 +280,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 value={regEmail}
                 onChange={(e) => setRegEmail(e.target.value)}
                 placeholder="vd: sv@ictu.edu.vn"
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:border-emerald-500 focus:outline-none"
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:border-[#E14E71] focus:outline-none"
               />
             </div>
 
             <div className="space-y-1">
               <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-                <Lock className="w-3.5 h-3.5 text-emerald-600" />
+                <Lock className="w-3.5 h-3.5 text-[#E14E71]" />
                 <span>Mật khẩu *</span>
               </label>
               <input
@@ -295,14 +295,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 value={regPassword}
                 onChange={(e) => setRegPassword(e.target.value)}
                 placeholder="••••••••"
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:border-emerald-500 focus:outline-none"
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:border-[#E14E71] focus:outline-none"
               />
             </div>
 
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1">
                 <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-                  <Phone className="w-3.5 h-3.5 text-emerald-600" />
+                  <Phone className="w-3.5 h-3.5 text-[#E14E71]" />
                   <span>Số điện thoại</span>
                 </label>
                 <input
@@ -310,7 +310,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   value={regPhone}
                   onChange={(e) => setRegPhone(e.target.value)}
                   placeholder="0987xxxxxx"
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:border-emerald-500 focus:outline-none"
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:border-[#E14E71] focus:outline-none"
                 />
               </div>
 
@@ -323,20 +323,20 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   value={regStudentId}
                   onChange={(e) => setRegStudentId(e.target.value)}
                   placeholder="DTCxxxx"
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:border-emerald-500 focus:outline-none"
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:border-[#E14E71] focus:outline-none"
                 />
               </div>
             </div>
 
             <div className="space-y-1">
               <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-                <Building className="w-3.5 h-3.5 text-emerald-600" />
+                <Building className="w-3.5 h-3.5 text-[#E14E71]" />
                 <span>Trường Đại học (TNU Campus)</span>
               </label>
               <select
                 value={regUniversity}
                 onChange={(e) => setRegUniversity(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:border-emerald-500 focus:outline-none"
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:border-[#E14E71] focus:outline-none"
               >
                 {regUniversity && !resolvedUniversities.includes(regUniversity) && (
                   <option value={regUniversity}>{regUniversity}</option>
@@ -351,7 +351,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
             <div className="space-y-1">
               <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-                <MapPin className="w-3.5 h-3.5 text-emerald-600" />
+                <MapPin className="w-3.5 h-3.5 text-[#E14E71]" />
                 <span>Khu vực trọ tại Thái Nguyên</span>
               </label>
               <input
@@ -359,13 +359,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 value={regArea}
                 onChange={(e) => setRegArea(e.target.value)}
                 placeholder="vd: Khu trọ Z115, Tân Thịnh, Mỏ Bạch..."
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:border-emerald-500 focus:outline-none"
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:border-[#E14E71] focus:outline-none"
               />
             </div>
 
-            <div className="space-y-1 bg-emerald-50/60 p-3 rounded-xl border border-emerald-200">
-              <label className="text-xs font-bold text-emerald-900 flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
+            <div className="space-y-1 bg-sky-50/70 p-3 rounded-xl border border-sky-200">
+              <label className="text-xs font-bold text-sky-900 flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-sky-500" />
                 <span>Ảnh thẻ sinh viên (Nhận tích xanh uy tín)</span>
               </label>
               <input
@@ -396,9 +396,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     e.target.value = '';
                   }
                 }}
-                className="w-full text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-emerald-600 file:text-white hover:file:bg-emerald-700 cursor-pointer"
+                className="w-full text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-[#E14E71] file:text-white hover:file:bg-[#D13B60] cursor-pointer"
               />
-              <p className="text-[10px] text-emerald-800/80">
+              <p className="text-[10px] text-sky-800/80">
                 Định dạng JPG, PNG, WEBP — tối đa 5MB
               </p>
             </div>
@@ -413,7 +413,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             <button
               type="submit"
               disabled={regLoading}
-              className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 rounded-xl text-xs shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-50 mt-3"
+              className="w-full bg-[#E14E71] hover:bg-[#D13B60] text-white font-bold py-3 rounded-xl text-xs shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-50 mt-3"
             >
               {regLoading ? (
                 <>

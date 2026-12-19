@@ -715,14 +715,14 @@ export function App() {
         <Banner totalProducts={totalActiveMarketCount} />
 
         {filters.location && (
-          <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-2xl mb-4 sm:mb-6 lg:mb-0 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm shadow-sm">
+          <div className="bg-[#FFF1F2] border border-pink-200 text-[#B91C4A] px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-2xl mb-4 sm:mb-6 lg:mb-0 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm shadow-sm">
             <div className="flex items-center gap-2 font-medium min-w-0">
-              <MapPin className="w-4 h-4 text-emerald-600 shrink-0" />
+              <MapPin className="w-4 h-4 text-[#E14E71] shrink-0" />
               <span>Đang lọc theo khu vực: <strong>{filters.location}</strong> ({filteredProducts.length} sản phẩm)</span>
             </div>
             <button
               onClick={() => handleFilterChange({ location: '' })}
-              className="bg-white hover:bg-emerald-100 text-emerald-800 font-bold px-3 py-1 rounded-xl text-xs border border-emerald-300 transition-colors shadow-sm flex items-center gap-1 shrink-0"
+              className="bg-white hover:bg-[#FCE7F3] text-[#D13B60] font-bold px-3 py-1 rounded-xl text-xs border border-pink-200 transition-colors shadow-sm flex items-center gap-1 shrink-0"
             >
               <span>Gỡ bộ lọc khu vực ×</span>
             </button>
@@ -730,14 +730,14 @@ export function App() {
         )}
 
         {isViewingFavorites && (
-          <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-2xl mb-4 sm:mb-6 lg:mb-0 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm shadow-sm">
+          <div className="bg-[#FFF1F2] border border-pink-200 text-[#B91C4A] px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-2xl mb-4 sm:mb-6 lg:mb-0 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm shadow-sm">
             <div className="flex items-center gap-2 font-medium min-w-0">
-              <Heart className="w-4 h-4 fill-current text-red-500 shrink-0" />
+              <Heart className="w-4 h-4 fill-current text-[#E14E71] shrink-0" />
               <span>Đang xem tin đã lưu yêu thích ({filteredProducts.length} sản phẩm)</span>
             </div>
             <button
               onClick={() => setIsViewingFavorites(false)}
-              className="bg-white hover:bg-emerald-100 text-emerald-800 font-bold px-3 py-1 rounded-xl text-xs border border-emerald-300 transition-colors shadow-sm shrink-0"
+              className="bg-white hover:bg-[#FCE7F3] text-[#D13B60] font-bold px-3 py-1 rounded-xl text-xs border border-pink-200 transition-colors shadow-sm shrink-0"
             >
               Xem tất cả
             </button>
@@ -772,7 +772,7 @@ export function App() {
                   sortBy: value === 'price_asc' ? 'price-asc' : value === 'price_desc' ? 'price-desc' : 'newest',
                 }));
               }}
-              className="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 sm:px-3 sm:py-2 text-xs sm:text-sm font-medium text-slate-700 focus:outline-none focus:border-emerald-500 cursor-pointer"
+              className="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 sm:px-3 sm:py-2 text-xs sm:text-sm font-medium text-slate-700 focus:outline-none focus:border-[#E14E71] cursor-pointer"
             >
               <option value="newest">Mới nhất</option>
               <option value="price_asc">Giá thấp → cao</option>
@@ -784,7 +784,7 @@ export function App() {
         {/* Loading State */}
         {loading && (
           <div className="flex flex-col items-center justify-center py-20 gap-3">
-            <Loader2 className="w-10 h-10 text-emerald-600 animate-spin" />
+            <Loader2 className="w-10 h-10 text-[#E14E71] animate-spin" />
             <p className="text-slate-600 font-medium text-sm">Đang tải danh sách đồ cũ sinh viên Thái Nguyên...</p>
           </div>
         )}
@@ -820,14 +820,14 @@ export function App() {
             {isViewingFavorites ? (
               <button
                 onClick={() => setIsViewingFavorites(false)}
-                className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-5 py-2.5 rounded-xl text-sm shadow"
+                className="bg-[#E14E71] hover:bg-[#D13B60] text-white font-bold px-5 py-2.5 rounded-xl text-sm shadow transition-colors"
               >
                 Xem tất cả sản phẩm
               </button>
             ) : (
               <button
                 onClick={handleResetFilters}
-                className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-5 py-2.5 rounded-xl text-sm shadow"
+                className="bg-[#E14E71] hover:bg-[#D13B60] text-white font-bold px-5 py-2.5 rounded-xl text-sm shadow transition-colors"
               >
                 Xóa bộ lọc tìm kiếm
               </button>
@@ -859,7 +859,7 @@ export function App() {
       <footer className="bg-white border-t border-slate-200 py-8 text-center text-xs text-slate-500">
         <div className="max-w-7xl mx-auto px-4 space-y-2">
           <p className="font-semibold text-slate-800 text-sm inline-flex flex-wrap items-center justify-center gap-1.5">
-            <ShoppingBag className="w-4 h-4 text-emerald-600 shrink-0" strokeWidth={1.75} />
+            <ShoppingBag className="w-4 h-4 text-[#E14E71] shrink-0" strokeWidth={1.75} />
             <span>Sàn Chợ Đồ Cũ Sinh Viên Thái Nguyên (TNU Secondhand Marketplace)</span>
           </p>
           <p>Nền tảng kết nối giao lưu, thanh lý đồ dùng học tập, phòng trọ cho sinh viên các trường ICTU, TUEBA, TNUE, TNUS, TUMP, TUAF, TNUT.</p>

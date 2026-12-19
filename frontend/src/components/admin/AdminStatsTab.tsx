@@ -27,14 +27,14 @@ interface AdminStatsTabProps {
 }
 
 const CHART_COLORS = [
-  '#059669',
-  '#0d9488',
-  '#10b981',
-  '#475569',
-  '#d97706',
-  '#64748b',
-  '#14b8a6',
-  '#94a3b8',
+  '#E14E71',
+  '#EC4C82',
+  '#F472B6',
+  '#FB7185',
+  '#38BDF8',
+  '#10B981',
+  '#F59E0B',
+  '#94A3B8',
 ];
 
 export const AdminStatsTab: React.FC<AdminStatsTabProps> = ({ refreshKey }) => {
@@ -71,7 +71,7 @@ export const AdminStatsTab: React.FC<AdminStatsTabProps> = ({ refreshKey }) => {
   if (loading) {
     return (
       <div className="flex flex-col items-center justify-center py-16 gap-2 text-slate-500">
-        <Loader2 className="w-5 h-5 animate-spin text-emerald-600" strokeWidth={1.75} />
+        <Loader2 className="w-5 h-5 animate-spin text-[#E14E71]" strokeWidth={1.75} />
         <span className="text-xs font-medium">Đang tổng hợp dữ liệu thống kê...</span>
       </div>
     );
@@ -79,7 +79,7 @@ export const AdminStatsTab: React.FC<AdminStatsTabProps> = ({ refreshKey }) => {
 
   if (error || !data) {
     return (
-      <div className="p-3.5 bg-rose-50 border border-rose-200/80 text-rose-700 rounded-xl text-xs font-medium flex items-center gap-2">
+      <div className="p-3.5 bg-red-50 border border-red-200/80 text-red-700 rounded-xl text-xs font-medium flex items-center gap-2">
         <AlertCircle className="w-4 h-4 shrink-0" strokeWidth={1.75} />
         <span>{error || 'Không có dữ liệu thống kê.'}</span>
       </div>
@@ -118,7 +118,7 @@ export const AdminStatsTab: React.FC<AdminStatsTabProps> = ({ refreshKey }) => {
         <div className="bg-white border border-slate-200/80 rounded-xl p-4">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-medium text-slate-500">SV đã xác thực</span>
-            <ShieldCheck className="w-4 h-4 text-emerald-600" strokeWidth={1.75} />
+            <ShieldCheck className="w-4 h-4 text-sky-500" strokeWidth={1.75} />
           </div>
           <p className="text-2xl font-semibold tabular-nums text-slate-900">
             {summary.verifiedUsers}
@@ -131,7 +131,7 @@ export const AdminStatsTab: React.FC<AdminStatsTabProps> = ({ refreshKey }) => {
         <div className="bg-white border border-slate-200/80 rounded-xl p-4">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-medium text-slate-500">Tổng tin đăng</span>
-            <ShoppingBag className="w-4 h-4 text-teal-600" strokeWidth={1.75} />
+            <ShoppingBag className="w-4 h-4 text-[#E14E71]" strokeWidth={1.75} />
           </div>
           <p className="text-2xl font-semibold tabular-nums text-slate-900">
             {summary.totalProducts}
@@ -242,7 +242,7 @@ export const AdminStatsTab: React.FC<AdminStatsTabProps> = ({ refreshKey }) => {
                     boxShadow: '0 4px 12px rgba(15, 23, 42, 0.06)',
                   }}
                 />
-                <Bar dataKey="count" fill="#0d9488" radius={[0, 6, 6, 0]} maxBarSize={22} />
+                <Bar dataKey="count" fill="#EC4C82" radius={[0, 6, 6, 0]} maxBarSize={22} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -259,8 +259,8 @@ export const AdminStatsTab: React.FC<AdminStatsTabProps> = ({ refreshKey }) => {
               <AreaChart data={newProductsLast7Days} margin={{ top: 10, right: 16, left: -16, bottom: 0 }}>
                 <defs>
                   <linearGradient id="tnuNewProductsFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#059669" stopOpacity={0.22} />
-                    <stop offset="95%" stopColor="#059669" stopOpacity={0.01} />
+                    <stop offset="5%" stopColor="#E14E71" stopOpacity={0.24} />
+                    <stop offset="95%" stopColor="#E14E71" stopOpacity={0.01} />
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
@@ -289,10 +289,10 @@ export const AdminStatsTab: React.FC<AdminStatsTabProps> = ({ refreshKey }) => {
                 <Area
                   type="monotone"
                   dataKey="count"
-                  stroke="#059669"
+                  stroke="#E14E71"
                   strokeWidth={2}
                   fill="url(#tnuNewProductsFill)"
-                  activeDot={{ r: 4, fill: '#059669', stroke: '#ffffff', strokeWidth: 2 }}
+                  activeDot={{ r: 4, fill: '#E14E71', stroke: '#ffffff', strokeWidth: 2 }}
                 />
               </AreaChart>
             </ResponsiveContainer>
